@@ -28,7 +28,7 @@ interface SafetyGatesROIProps {
 
 type SubTab = 'firewall' | 'gates' | 'roi';
 
-const card = 'rounded-xl border border-[#1F2937] bg-[#111827] p-4';
+const card = 'rounded-[3px] border border-[#202830] bg-[#11161A] p-4';
 
 /* ───────────────────────── Sub-tab 1 ───────────────────────── */
 
@@ -42,20 +42,20 @@ const FirewallTab: React.FC = () => {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <button
           onClick={() => setScenario('qm')}
-          className={`rounded-xl border p-4 text-left text-sm font-semibold transition ${
+          className={`rounded-[3px] border p-4 text-left text-sm font-semibold transition ${
             scenario === 'qm'
-              ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300'
-              : 'border-[#1F2937] bg-[#111827] text-slate-200 hover:border-emerald-500/60'
+              ? 'border-[#34B87A] bg-[#162C22] text-[#7CE5B2]'
+              : 'border-[#202830] bg-[#11161A] text-[#DCE4EA] hover:border-[#34B87A]/60'
           }`}
         >
           Trigger Harmless UI Button Shift (QM)
         </button>
         <button
           onClick={() => setScenario('asil')}
-          className={`rounded-xl border p-4 text-left text-sm font-semibold transition ${
+          className={`rounded-[3px] border p-4 text-left text-sm font-semibold transition ${
             scenario === 'asil'
-              ? 'border-red-600 bg-red-600/10 text-red-300'
-              : 'border-[#1F2937] bg-[#111827] text-slate-200 hover:border-red-600/60'
+              ? 'border-[#DC3C3C] bg-[#2C1215] text-[#F89A9A]'
+              : 'border-[#202830] bg-[#11161A] text-[#DCE4EA] hover:border-[#DC3C3C]/60'
           }`}
         >
           Trigger ASIL-B Telltale Timing Failure
@@ -70,7 +70,7 @@ const FirewallTab: React.FC = () => {
       )}
 
       {scenario === 'qm' && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
+        <div className="rounded-[3px] border border-[#34B87A]/50 bg-[#14261E] p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
             <GitPullRequest className="h-4 w-4" /> TCL1 Guarded Repair Bot opened a Pull Request — waiting at Gate 2
             (V&amp;V Peer Review)
@@ -88,7 +88,7 @@ const FirewallTab: React.FC = () => {
       )}
 
       {scenario === 'asil' && (
-        <div className="rounded-xl border-2 border-red-600 bg-red-700/10 p-4">
+        <div className="rounded-[3px] border border-[#DC3C3C] bg-[#2B1114] p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-red-400">
             <AlertOctagon className="h-5 w-5" /> AUTO-REPAIR HARD BLOCKED
           </div>
@@ -107,20 +107,20 @@ const FirewallTab: React.FC = () => {
 
       <div className={card}>
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-          <Layers className="h-4 w-4 text-[#06B6D4]" /> TCL1 Log Clustering
+          <Layers className="h-4 w-4 text-[#38D2E8]" /> TCL1 Log Clustering
         </div>
         <div className="mt-3 grid grid-cols-3 items-center gap-3 text-center">
-          <div className="rounded-lg bg-black/30 p-3">
-            <div className="font-mono-telemetry text-3xl font-bold text-slate-300">42</div>
-            <div className="text-[11px] text-slate-400">raw cascading variant failure logs</div>
+          <div className="rounded-[2px] border border-[#202830] bg-[#0B0F12] p-3">
+            <div className="font-mono-telemetry text-3xl font-bold text-[#DCE4EA]">42</div>
+            <div className="text-[11px] text-[#83929E]">raw cascading variant failure logs</div>
           </div>
-          <div className="text-2xl text-slate-500">→</div>
-          <div className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 p-3">
-            <div className="font-mono-telemetry text-3xl font-bold text-[#06B6D4]">1</div>
-            <div className="text-[11px] text-slate-300">PTP-synchronized root-cause cluster</div>
+          <div className="text-2xl text-[#5F6F7C]">→</div>
+          <div className="rounded-[2px] border border-[#38D2E8]/45 bg-[#10242C] p-3">
+            <div className="font-mono-telemetry text-3xl font-bold text-[#38D2E8]">1</div>
+            <div className="text-[11px] text-[#DCE4EA]">PTP-synchronized root-cause cluster</div>
           </div>
         </div>
-        <div className="mt-3 rounded-lg border border-[#1F2937] bg-black/30 p-3 text-xs text-slate-300">
+        <div className="mt-3 rounded-[2px] border border-[#202830] bg-[#0B0F12] p-3 text-xs text-[#CBD6DF]">
           <div className="mb-1 font-semibold text-slate-100">AI-drafted Jira ticket (draft — human review required)</div>
           <div className="font-mono-telemetry text-[11px] text-slate-400">
             VTRK-1042 · Priority: High · Component: Cluster-ECU CAN gateway
@@ -212,12 +212,12 @@ const GatesTab: React.FC<{ profile: VehicleProfile }> = ({ profile }) => {
           return (
             <div
               key={g.id}
-              className={`rounded-xl border p-3 ${
+              className={`rounded-[3px] border p-3 ${
                 done
-                  ? 'border-emerald-500/50 bg-emerald-500/10'
+                  ? 'border-[#34B87A]/55 bg-[#162B21]'
                   : active
-                    ? 'border-cyan-500/60 bg-[#111827]'
-                    : 'border-[#1F2937] bg-[#111827] opacity-60'
+                    ? 'border-[#38D2E8]/70 bg-[#11161A]'
+                    : 'border-[#202830] bg-[#11161A] opacity-60'
               }`}
             >
               <div className="flex items-center gap-1 text-xs font-semibold text-slate-200">
@@ -232,7 +232,7 @@ const GatesTab: React.FC<{ profile: VehicleProfile }> = ({ profile }) => {
                 <button
                   disabled={!active}
                   onClick={() => void sign(i)}
-                  className="mt-2 w-full rounded-md bg-cyan-600 px-2 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                  className="mt-2 w-full rounded-[2px] border border-[#38D2E8]/60 bg-[#142D37] px-2 py-1 text-xs font-semibold text-[#E8FAFD] hover:bg-[#1A3B48] disabled:cursor-not-allowed disabled:border-[#242D35] disabled:bg-[#171D22] disabled:text-[#667683]"
                 >
                   Sign &amp; Approve
                 </button>
@@ -244,9 +244,9 @@ const GatesTab: React.FC<{ profile: VehicleProfile }> = ({ profile }) => {
 
       <div className={card}>
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-          <FileLock2 className="h-4 w-4 text-[#10B981]" /> SHA-256 Audit Vault
+          <FileLock2 className="h-4 w-4 text-[#34B87A]" /> SHA-256 Audit Vault
         </div>
-        <div className="mt-2 break-all rounded-lg bg-black/40 p-3 font-mono-telemetry text-[11px] text-slate-300">
+        <div className="mt-2 break-all rounded-[2px] border border-[#1F272E] bg-[#0B0F12] p-3 font-mono-telemetry text-[11px] text-[#CBD6DF]">
           {digest ?? 'Locked — digest is computed once Gate 4 is signed.'}
         </div>
         {error && <div className="mt-2 text-xs text-red-400">{error}</div>}
@@ -254,11 +254,11 @@ const GatesTab: React.FC<{ profile: VehicleProfile }> = ({ profile }) => {
           <button
             disabled={!digest}
             onClick={download}
-            className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+            className="inline-flex items-center gap-2 rounded-[2px] border border-[#34B87A]/60 bg-[#1A3B2C] px-3 py-2 text-xs font-semibold text-[#D6F7E5] hover:bg-[#214B38] disabled:cursor-not-allowed disabled:border-[#242D35] disabled:bg-[#171D22] disabled:text-[#667683]"
           >
             <Download className="h-4 w-4" /> Download Signed ASPICE 4.0 / ISO 26262 Evidence Pack (JSON)
           </button>
-          <button onClick={reset} className="rounded-md border border-[#1F2937] px-3 py-2 text-xs text-slate-300">
+          <button onClick={reset} className="studio-btn px-3 py-2 text-xs">
             Reset
           </button>
         </div>
@@ -332,10 +332,10 @@ const RoiTab: React.FC = () => {
               setCycles(p.c);
               setHours(640);
             }}
-            className={`rounded-md border px-3 py-1.5 text-xs font-medium ${
+            className={`rounded-[2px] border px-3 py-1.5 text-xs font-medium transition ${
               variants === p.v && cycles === p.c
-                ? 'border-cyan-500 bg-cyan-500/10 text-cyan-300'
-                : 'border-[#1F2937] bg-[#111827] text-slate-300 hover:border-cyan-500/50'
+                ? 'border-[#38D2E8] bg-[#12262F] text-[#8CECF9]'
+                : 'border-[#202830] bg-[#11161A] text-[#C5D1DA] hover:border-[#38D2E8]/50'
             }`}
           >
             {p.label}
@@ -392,14 +392,14 @@ const RoiTab: React.FC = () => {
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={m.series}>
-              <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
-              <XAxis dataKey="month" stroke="#64748b" fontSize={11} />
-              <YAxis stroke="#64748b" fontSize={11} />
-              <Tooltip contentStyle={{ background: '#0B1220', border: '1px solid #1F2937', fontSize: 12 }} />
+              <CartesianGrid stroke="#1E272F" strokeDasharray="3 3" />
+              <XAxis dataKey="month" stroke="#687885" fontSize={11} />
+              <YAxis stroke="#687885" fontSize={11} />
+              <Tooltip contentStyle={{ background: '#0C1013', border: '1px solid #26313B', fontSize: 12 }} />
               <Legend />
-              <Line type="monotone" dataKey="Manual" stroke="#94a3b8" dot={false} strokeWidth={2} />
-              <Line type="monotone" dataKey="Hybrid" stroke="#10B981" dot={false} strokeWidth={2.5} />
-              <Line type="monotone" dataKey="COTS" stroke="#f59e0b" dot={false} strokeWidth={2} />
+              <Line type="monotone" dataKey="Manual" stroke="#8E9EA9" dot={false} strokeWidth={2} />
+              <Line type="monotone" dataKey="Hybrid" stroke="#34B87A" dot={false} strokeWidth={2.5} />
+              <Line type="monotone" dataKey="COTS" stroke="#E8A233" dot={false} strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -447,23 +447,23 @@ export const SafetyGatesROI: React.FC<SafetyGatesROIProps> = ({ profile }) => {
     <div className="space-y-4">
       <div className={card}>
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[#10B981]" />
-          <h2 className="text-base font-semibold text-slate-100">4. Safety Gates &amp; ROI</h2>
-          <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#10B981]">
+          <ShieldCheck className="h-4 w-4 text-[#34B87A]" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#E6EFF5]">4. Safety Gates &amp; ROI</h2>
+          <span className="rounded-[2px] border border-[#34B87A]/40 bg-[#162C22] px-2 py-0.5 font-mono-telemetry text-[10.5px] text-[#7BE5B1]">
             ISO 26262-8 TCL1 • 4 Human Gates • SHA-256 Audit
           </span>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+            className={`rounded-[2px] border px-3 py-1.5 text-xs font-semibold transition ${
               tab === t.id
-                ? 'border-cyan-500 bg-cyan-500/10 text-cyan-300'
-                : 'border-[#1F2937] bg-[#111827] text-slate-400 hover:text-slate-200'
+                ? 'border-[#38D2E8] bg-[#12262F] text-[#8CECF9]'
+                : 'border-[#202830] bg-[#11161A] text-[#8E9CA7] hover:text-[#DCE4EA]'
             }`}
           >
             {t.label}

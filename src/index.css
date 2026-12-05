@@ -4,13 +4,20 @@
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-hud-bg: #0B0F17;
-  --color-hud-card: #111827;
-  --color-hud-border: #1F2937;
-  --color-hud-emerald: #10B981;
-  --color-hud-amber: #F59E0B;
-  --color-hud-crimson: #EF4444;
-  --color-hud-cyan: #06B6D4;
+  /* Studio CAD Obsidian-Graphite Palette (matched to reference HUD) */
+  --color-hud-bg: #0A0E11;
+  --color-hud-canvas: #06090C;
+  --color-hud-panel: #11161A;
+  --color-hud-header: #1A2026;
+  --color-hud-card: #13191E;
+  --color-hud-well: #0C1013;
+  --color-hud-border: #202830;
+  --color-hud-border-hi: #2E3944;
+
+  --color-hud-emerald: #34B87A;
+  --color-hud-amber: #E8A233;
+  --color-hud-crimson: #DC3C3C;
+  --color-hud-cyan: #38D2E8;
 }
 
 @layer base {
@@ -18,9 +25,15 @@
   body,
   #root {
     height: 100%;
-    background-color: #0B0F17;
-    color: #F1F5F9;
+    background-color: #0A0E11;
+    color: #DCE4EA;
     font-family: var(--font-sans);
+  }
+
+  select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
   }
 }
 
@@ -29,11 +42,51 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ========================================================================== */
+/*  CAD Studio Dock Surfaces & Hairline Chrome                                */
+/* ========================================================================== */
+
+.studio-dock {
+  background-color: #11161A;
+  border-color: #1F272E;
+}
+
+.studio-dock-header {
+  background: linear-gradient(180deg, #1E252B 0%, #171D22 100%);
+  border-bottom: 1px solid #263038;
+  color: #D7E1E8;
+}
+
+.studio-well {
+  background-color: #0B0F12;
+  border: 1px solid #202931;
+}
+
+.studio-card {
+  background-color: #12171B;
+  border: 1px solid #222B33;
+  border-radius: 3px;
+}
+
+.studio-btn {
+  background: linear-gradient(180deg, #1E262D 0%, #171D23 100%);
+  border: 1px solid #2C3741;
+  border-radius: 2px;
+  color: #CBD6DE;
+  transition: all 150ms ease;
+}
+
+.studio-btn:hover {
+  border-color: #38D2E8;
+  color: #F0F8FC;
+  background: linear-gradient(180deg, #232F38 0%, #1A232B 100%);
+}
+
 /* Subtle automotive HUD grid backdrop */
 .hud-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(31, 41, 55, 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(31, 41, 55, 0.35) 1px, transparent 1px);
+    linear-gradient(to right, rgba(56, 210, 232, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 210, 232, 0.06) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
@@ -46,23 +99,52 @@
     background-position: 0 0, 0 0, 0 0, 0 0;
   }
   100% {
-    background-position: 28px 28px, 28px 28px, 112px 112px, 112px 112px;
+    background-position: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
   }
 }
 
 @keyframes radarScanSweep {
   0% {
-    transform: translateY(-12%);
+    transform: translateY(-14%);
     opacity: 0;
   }
   8% {
-    opacity: 1;
+    opacity: 0.9;
   }
   92% {
-    opacity: 1;
+    opacity: 0.9;
   }
   100% {
-    transform: translateY(112%);
+    transform: translateY(114%);
+    opacity: 0;
+  }
+}
+
+@keyframes holoMorphSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%);
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(115%);
+  }
+}
+
+@keyframes holoGridFlash {
+  0% {
+    opacity: 0.9;
+  }
+  45% {
+    opacity: 0.55;
+  }
+  100% {
     opacity: 0;
   }
 }
@@ -88,12 +170,12 @@
 @keyframes spotlightBreathe {
   0%,
   100% {
-    opacity: 0.72;
+    opacity: 0.68;
     transform: translate(-50%, -50%) scale(1);
   }
   50% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.07);
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(1.06);
   }
 }
 
@@ -103,10 +185,10 @@
     opacity: 0.95;
   }
   70% {
-    opacity: 0.3;
+    opacity: 0.28;
   }
   100% {
-    transform: scale(2.9);
+    transform: scale(2.85);
     opacity: 0;
   }
 }
@@ -125,7 +207,7 @@
 
 @keyframes hudBlink {
   50% {
-    opacity: 0.25;
+    opacity: 0.28;
   }
 }
 
@@ -142,16 +224,16 @@
 @keyframes crimsonFlash {
   0%,
   100% {
-    border-color: rgba(239, 68, 68, 0.85);
+    border-color: rgba(220, 60, 60, 0.88);
     box-shadow:
-      0 0 24px rgba(239, 68, 68, 0.35),
-      inset 0 0 18px rgba(239, 68, 68, 0.16);
+      0 0 18px rgba(220, 60, 60, 0.3),
+      inset 0 0 14px rgba(220, 60, 60, 0.14);
   }
   50% {
-    border-color: rgba(248, 113, 113, 0.35);
+    border-color: rgba(248, 113, 113, 0.4);
     box-shadow:
-      0 0 8px rgba(239, 68, 68, 0.12),
-      inset 0 0 6px rgba(239, 68, 68, 0.05);
+      0 0 6px rgba(220, 60, 60, 0.12),
+      inset 0 0 5px rgba(220, 60, 60, 0.04);
   }
 }
 
@@ -166,38 +248,50 @@
 
 .hud-cyber-grid {
   background-image:
-    linear-gradient(to right, rgba(6, 182, 212, 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(6, 182, 212, 0.09) 1px, transparent 1px),
-    linear-gradient(to right, rgba(6, 182, 212, 0.18) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(6, 182, 212, 0.18) 1px, transparent 1px);
+    linear-gradient(to right, rgba(56, 210, 232, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 210, 232, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 180, 198, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 180, 198, 0.11) 1px, transparent 1px);
   background-size:
-    28px 28px,
-    28px 28px,
-    112px 112px,
-    112px 112px;
-  animation: cyberGridDrift 22s linear infinite;
+    32px 32px,
+    32px 32px,
+    128px 128px,
+    128px 128px;
+  animation: cyberGridDrift 28s linear infinite;
 }
 
 .hud-cyber-grid-alert {
   background-image:
-    linear-gradient(to right, rgba(239, 68, 68, 0.1) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(239, 68, 68, 0.1) 1px, transparent 1px),
-    linear-gradient(to right, rgba(245, 158, 11, 0.18) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(245, 158, 11, 0.18) 1px, transparent 1px);
+    linear-gradient(to right, rgba(220, 60, 60, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(220, 60, 60, 0.09) 1px, transparent 1px),
+    linear-gradient(to right, rgba(232, 162, 51, 0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 162, 51, 0.15) 1px, transparent 1px);
   background-size:
-    28px 28px,
-    28px 28px,
-    112px 112px,
-    112px 112px;
-  animation: cyberGridDrift 16s linear infinite;
+    32px 32px,
+    32px 32px,
+    128px 128px,
+    128px 128px;
+  animation: cyberGridDrift 18s linear infinite;
 }
 
 .hud-scanline-sweep {
-  animation: radarScanSweep 5.8s linear infinite;
+  animation: radarScanSweep 6.4s linear infinite;
+}
+
+.hud-holo-sweep {
+  animation: holoMorphSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hud-holo-grid-flash {
+  background-image:
+    linear-gradient(to right, rgba(56, 210, 232, 0.36) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 210, 232, 0.36) 1px, transparent 1px);
+  background-size: 18px 18px;
+  animation: holoGridFlash 680ms ease-out forwards;
 }
 
 .hud-spotlight {
-  animation: spotlightBreathe 4.8s ease-in-out infinite;
+  animation: spotlightBreathe 5.4s ease-in-out infinite;
 }
 
 .hud-dash-flow {
@@ -251,75 +345,151 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.35),
+    rgba(255, 255, 255, 0.32),
     transparent
   );
-  animation: progressSheen 2.4s ease-in-out infinite;
+  animation: progressSheen 2.6s ease-in-out infinite;
 }
 
-/* Custom glowing thermal range slider */
+/* Custom sleek studio thermal range slider */
 .hud-thermal-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 7px;
-  border-radius: 9999px;
+  height: 5px;
+  border-radius: 2px;
   background: linear-gradient(
     90deg,
-    #06b6d4 0%,
-    #0ea5e9 25%,
-    #10b981 50%,
-    #f59e0b 78%,
-    #ef4444 100%
+    #1E3A8A 0%,
+    #38D2E8 26%,
+    #34B87A 52%,
+    #E8A233 76%,
+    #EF4444 100%
   );
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.75);
   outline: none;
 }
 
 .hud-thermal-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
-  background: #0b0f17;
-  border: 2px solid #22d3ee;
-  box-shadow:
-    0 0 12px rgba(34, 211, 238, 0.85),
-    inset 0 0 4px rgba(34, 211, 238, 0.6);
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #DCE4EA;
+  border: 1.5px solid #38D2E8;
+  box-shadow: 0 0 10px rgba(56, 210, 232, 0.8);
   cursor: pointer;
-  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  transition: transform 150ms ease, border-color 150ms ease;
 }
 
 .hud-thermal-range::-webkit-slider-thumb:hover {
-  transform: scale(1.14);
-  border-color: #f8fafc;
-  box-shadow: 0 0 16px rgba(34, 211, 238, 1);
+  transform: scale(1.16);
+  border-color: #FFFFFF;
 }
 
 .hud-thermal-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #0b0f17;
-  border: 2px solid #22d3ee;
-  box-shadow:
-    0 0 12px rgba(34, 211, 238, 0.85),
-    inset 0 0 4px rgba(34, 211, 238, 0.6);
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #DCE4EA;
+  border: 1.5px solid #38D2E8;
+  box-shadow: 0 0 10px rgba(56, 210, 232, 0.8);
   cursor: pointer;
 }
 
-/* Custom slim dark scrollbars */
+/* ========================================================================== */
+/*  CAD Studio 3D Reflective Floor, Camera Stage, Seamless Mask & Thermal Bar */
+/* ========================================================================== */
+
+.hud-camera-stage {
+  transform-origin: 50% 50%;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.hud-callout-counter {
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out;
+  will-change: transform;
+}
+
+/* Seamless radial mask so vehicle dark PNGs melt invisibly into #06090C studio floor
+   and clip out any bottom-right source watermark corner */
+.hud-vehicle-mask {
+  mask-image: radial-gradient(ellipse 80% 82% at 48% 49%, #000000 58%, rgba(0, 0, 0, 0.38) 78%, transparent 94%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 82% at 48% 49%, #000000 58%, rgba(0, 0, 0, 0.38) 78%, transparent 94%);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 90% 100%, 0 100%);
+}
+
+/* Glossy Perspective CAD Studio Floor (diagonal + grid tiles like Unreal/VRED floor in video) */
+.hud-perspective-floor {
+  background-image:
+    linear-gradient(to right, rgba(160, 210, 224, 0.17) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(160, 210, 224, 0.17) 1px, transparent 1px),
+    radial-gradient(circle at 0 0, rgba(56, 210, 232, 0.45) 1.5px, transparent 2px);
+  background-size: 56px 56px, 56px 56px, 56px 56px;
+  transform: perspective(520px) rotateX(70deg) rotateZ(12deg);
+  transform-origin: center top;
+  mask-image: radial-gradient(ellipse 76% 74% at 50% 34%, rgba(0, 0, 0, 0.95) 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 76% 74% at 50% 34%, rgba(0, 0, 0, 0.95) 0%, transparent 78%);
+}
+
+.hud-perspective-floor-alert {
+  background-image:
+    linear-gradient(to right, rgba(232, 162, 51, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(220, 60, 60, 0.22) 1px, transparent 1px),
+    radial-gradient(circle at 0 0, rgba(232, 162, 51, 0.55) 1.5px, transparent 2px);
+  background-size: 56px 56px, 56px 56px, 56px 56px;
+  transform: perspective(520px) rotateX(70deg) rotateZ(12deg);
+  transform-origin: center top;
+  mask-image: radial-gradient(ellipse 76% 74% at 50% 34%, rgba(0, 0, 0, 0.95) 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 76% 74% at 50% 34%, rgba(0, 0, 0, 0.95) 0%, transparent 78%);
+}
+
+/* Exact Video Thermal Spectrum Bar (9.1 white-hot -> pink -> red -> yellow -> green -> cyan -> blue -> 0.5) */
+.hud-thermal-scale-bar {
+  background: linear-gradient(
+    to bottom,
+    #FFF7FA 0%,
+    #F9A8D4 10%,
+    #EF4444 24%,
+    #F97316 38%,
+    #FACC15 52%,
+    #22C55E 66%,
+    #06B6D4 80%,
+    #1D4ED8 92%,
+    #0B1228 100%
+  );
+  box-shadow: 0 0 16px rgba(249, 115, 22, 0.35);
+}
+
+.hud-ruler-top {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(151, 165, 176, 0.32) 0 1px,
+    transparent 1px 18px
+  );
+}
+
+.hud-ruler-left {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(151, 165, 176, 0.28) 0 1px,
+    transparent 1px 18px
+  );
+}
+
+/* Custom ultra-slim studio scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B0F17;
+  background: #0C1013;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1F2937;
-  border-radius: 3px;
+  background: #242E36;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #374151;
+  background: #364552;
 }

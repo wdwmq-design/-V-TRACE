@@ -153,9 +153,9 @@ function VerdictBadge({
   label?: string;
 }) {
   const styles: Record<VerdictStatus, string> = {
-    PASS: 'border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981]',
-    WARN: 'border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]',
-    FAIL: 'border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444]',
+    PASS: 'border-[#34B87A]/40 bg-[#34B87A]/15 text-[#34B87A]',
+    WARN: 'border-[#E8A233]/40 bg-[#E8A233]/15 text-[#E8A233]',
+    FAIL: 'border-[#DC3C3C]/50 bg-[#DC3C3C]/15 text-[#DC3C3C]',
   };
 
   return (
@@ -864,18 +864,18 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
       {/* =====================================================================
           HEADER & DETERMINISTIC TRANSFER-COMPOSITION STATUS BAR
          ===================================================================== */}
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 shadow-lg">
+      <div className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4 shadow-lg">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#06B6D4]" />
+              <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#38D2E8]" />
               <h2 className="text-base font-semibold text-slate-100 sm:text-lg">
                 2. HSI-Sentinel Lab — Transfer-Composition Verifier
               </h2>
-              <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#06B6D4]">
+              <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#38D2E8]">
                 (F_FW ∘ H_PCB)(x) ≡ x • Zero Bench Time
               </span>
-              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#F59E0B]">
+              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#E8A233]">
                 ISO 26262 TCL1 Deterministic Solver
               </span>
             </div>
@@ -893,7 +893,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             <button
               type="button"
               onClick={simulateAllFourBugs}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-[#F59E0B] transition hover:bg-amber-500/25"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-[#E8A233] transition hover:bg-amber-500/25"
             >
               <Play className="h-3.5 w-3.5" />
               Simulate All 4 PCB/FW Bugs
@@ -901,7 +901,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             <button
               type="button"
               onClick={applyAllRemediations}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-[#10B981] transition hover:bg-emerald-500/25"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-[#34B87A] transition hover:bg-emerald-500/25"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Auto-Fix All Channels
@@ -909,7 +909,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             <button
               type="button"
               onClick={resetFactoryDefaults}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#0B0F17] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#202830] bg-[#0B0F12] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-slate-100"
               title="Reset initial parameters"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -925,8 +925,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             onClick={() => setActiveFilter(activeFilter === 'case-1' ? 'all' : 'case-1')}
             className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
               activeFilter === 'case-1'
-                ? 'border-[#06B6D4] bg-[#06B6D4]/10'
-                : 'border-[#1F2937] bg-[#0B0F17] hover:border-slate-700'
+                ? 'border-[#38D2E8] bg-[#38D2E8]/10'
+                : 'border-[#202830] bg-[#0B0F12] hover:border-slate-700'
             }`}
           >
             <div>
@@ -945,8 +945,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             onClick={() => setActiveFilter(activeFilter === 'case-2' ? 'all' : 'case-2')}
             className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
               activeFilter === 'case-2'
-                ? 'border-[#06B6D4] bg-[#06B6D4]/10'
-                : 'border-[#1F2937] bg-[#0B0F17] hover:border-slate-700'
+                ? 'border-[#38D2E8] bg-[#38D2E8]/10'
+                : 'border-[#202830] bg-[#0B0F12] hover:border-slate-700'
             }`}
           >
             <div>
@@ -965,8 +965,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             onClick={() => setActiveFilter(activeFilter === 'case-3' ? 'all' : 'case-3')}
             className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
               activeFilter === 'case-3'
-                ? 'border-[#06B6D4] bg-[#06B6D4]/10'
-                : 'border-[#1F2937] bg-[#0B0F17] hover:border-slate-700'
+                ? 'border-[#38D2E8] bg-[#38D2E8]/10'
+                : 'border-[#202830] bg-[#0B0F12] hover:border-slate-700'
             }`}
           >
             <div>
@@ -985,8 +985,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             onClick={() => setActiveFilter(activeFilter === 'case-4' ? 'all' : 'case-4')}
             className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
               activeFilter === 'case-4'
-                ? 'border-[#06B6D4] bg-[#06B6D4]/10'
-                : 'border-[#1F2937] bg-[#0B0F17] hover:border-slate-700'
+                ? 'border-[#38D2E8] bg-[#38D2E8]/10'
+                : 'border-[#202830] bg-[#0B0F12] hover:border-slate-700'
             }`}
           >
             <div>
@@ -1005,8 +1005,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             onClick={() => setActiveFilter(activeFilter === 'hsi-spec' ? 'all' : 'hsi-spec')}
             className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
               failCount > 0
-                ? 'border-[#EF4444]/40 bg-[#EF4444]/10'
-                : 'border-[#10B981]/40 bg-[#10B981]/10'
+                ? 'border-[#DC3C3C]/40 bg-[#DC3C3C]/10'
+                : 'border-[#34B87A]/40 bg-[#34B87A]/10'
             }`}
           >
             <div>
@@ -1020,9 +1020,9 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               </div>
             </div>
             {failCount > 0 ? (
-              <ShieldAlert className="h-5 w-5 text-[#EF4444]" />
+              <ShieldAlert className="h-5 w-5 text-[#DC3C3C]" />
             ) : (
-              <ShieldCheck className="h-5 w-5 text-[#10B981]" />
+              <ShieldCheck className="h-5 w-5 text-[#34B87A]" />
             )}
           </button>
         </div>
@@ -1033,7 +1033,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             <button
               type="button"
               onClick={() => setActiveFilter('all')}
-              className="font-semibold text-[#06B6D4] underline hover:text-cyan-300"
+              className="font-semibold text-[#38D2E8] underline hover:text-cyan-300"
             >
               Show All 4 Cases + HSI Spec
             </button>
@@ -1045,15 +1045,15 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           1. CASE 1 — BATTERY DIVIDER ECO DRIFT (WORKED EXAMPLE)
          ===================================================================== */}
       {showCase1 && (
-        <section className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F2937] pb-3.5">
+        <section className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#202830] pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <BatteryCharging className="h-4 w-4 text-[#06B6D4]" />
+                <BatteryCharging className="h-4 w-4 text-[#38D2E8]" />
                 <h3 className="text-sm font-semibold text-slate-100 sm:text-base">
                   CASE 1 — Battery Divider ECO Drift (Worked Example)
                 </h3>
-                <span className="rounded bg-[#0B0F17] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
+                <span className="rounded bg-[#0B0F12] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
                   BCM Pin MCU_PC0 • ADC2_CH0 • ASIL-B
                 </span>
               </div>
@@ -1073,7 +1073,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   setVrefV(3.3);
                   setFwDivRatio(5.7);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#EF4444]/50 bg-[#EF4444]/15 px-3 py-1.5 font-mono-telemetry text-xs font-semibold text-[#EF4444] transition hover:bg-[#EF4444]/25"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DC3C3C]/50 bg-[#DC3C3C]/15 px-3 py-1.5 font-mono-telemetry text-xs font-semibold text-[#DC3C3C] transition hover:bg-[#DC3C3C]/25"
               >
                 <Zap className="h-3.5 w-3.5" />
                 Simulate Rev B ECO: 39 kΩ
@@ -1086,7 +1086,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     setR2Kohm(10);
                     setFwDivRatio(5.7);
                   }}
-                  className="rounded-lg border border-[#1F2937] bg-[#0B0F17] px-2.5 py-1.5 font-mono-telemetry text-xs text-slate-300 transition hover:border-slate-600"
+                  className="rounded-lg border border-[#202830] bg-[#0B0F12] px-2.5 py-1.5 font-mono-telemetry text-xs text-slate-300 transition hover:border-slate-600"
                 >
                   Restore Rev A: 47 kΩ
                 </button>
@@ -1106,7 +1106,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             {/* Left Column: Sliders, Live Equations & C Firmware Fix */}
             <div className="space-y-4 xl:col-span-5">
               {/* Interactive Circuit & Firmware Sliders */}
-              <div className="space-y-3 rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5">
+              <div className="space-y-3 rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Interactive PCB Netlist &amp; Firmware Constants
                 </div>
@@ -1126,7 +1126,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.5}
                       value={r1Kohm}
                       onChange={(e) => setR1Kohm(Math.max(1, Number(e.target.value) || 0))}
-                      className="w-20 rounded border border-[#1F2937] bg-[#111827] px-2 py-0.5 text-right font-mono-telemetry text-xs text-slate-100 focus:border-[#06B6D4] focus:outline-none"
+                      className="w-20 rounded border border-[#202830] bg-[#11161A] px-2 py-0.5 text-right font-mono-telemetry text-xs text-slate-100 focus:border-[#38D2E8] focus:outline-none"
                     />
                   </div>
                   <input
@@ -1137,7 +1137,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     step={0.5}
                     value={r1Kohm}
                     onChange={(e) => setR1Kohm(Number(e.target.value))}
-                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#06B6D4]"
+                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#38D2E8]"
                   />
                 </div>
 
@@ -1156,7 +1156,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.5}
                       value={r2Kohm}
                       onChange={(e) => setR2Kohm(Math.max(0.5, Number(e.target.value) || 0.5))}
-                      className="w-20 rounded border border-[#1F2937] bg-[#111827] px-2 py-0.5 text-right font-mono-telemetry text-xs text-slate-100 focus:border-[#06B6D4] focus:outline-none"
+                      className="w-20 rounded border border-[#202830] bg-[#11161A] px-2 py-0.5 text-right font-mono-telemetry text-xs text-slate-100 focus:border-[#38D2E8] focus:outline-none"
                     />
                   </div>
                   <input
@@ -1167,7 +1167,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     step={0.5}
                     value={r2Kohm}
                     onChange={(e) => setR2Kohm(Number(e.target.value))}
-                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#06B6D4]"
+                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#38D2E8]"
                   />
                 </div>
 
@@ -1186,7 +1186,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.1}
                       value={vrefV}
                       onChange={(e) => setVrefV(Math.max(1.8, Number(e.target.value) || 3.3))}
-                      className="w-20 rounded border border-[#1F2937] bg-[#111827] px-2 py-0.5 text-right font-mono-telemetry text-xs text-slate-100 focus:border-[#06B6D4] focus:outline-none"
+                      className="w-20 rounded border border-[#202830] bg-[#11161A] px-2 py-0.5 text-right font-mono-telemetry text-xs text-slate-100 focus:border-[#38D2E8] focus:outline-none"
                     />
                   </div>
                   <input
@@ -1197,7 +1197,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     step={0.1}
                     value={vrefV}
                     onChange={(e) => setVrefV(Number(e.target.value))}
-                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#06B6D4]"
+                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#38D2E8]"
                   />
                 </div>
 
@@ -1216,7 +1216,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.05}
                       value={fwDivRatio}
                       onChange={(e) => setFwDivRatio(Math.max(1.0, Number(e.target.value) || 5.7))}
-                      className="w-20 rounded border border-[#1F2937] bg-[#111827] px-2 py-0.5 text-right font-mono-telemetry text-xs text-amber-300 focus:border-[#F59E0B] focus:outline-none"
+                      className="w-20 rounded border border-[#202830] bg-[#11161A] px-2 py-0.5 text-right font-mono-telemetry text-xs text-amber-300 focus:border-[#E8A233] focus:outline-none"
                     />
                   </div>
                   <input
@@ -1227,27 +1227,27 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     step={0.05}
                     value={fwDivRatio}
                     onChange={(e) => setFwDivRatio(Number(e.target.value))}
-                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#F59E0B]"
+                    className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#E8A233]"
                   />
                 </div>
               </div>
 
               {/* Live Mathematical Proof Readouts */}
               <div className="grid grid-cols-2 gap-2.5 font-mono-telemetry text-xs">
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">TRUE PCB RATIO (R1+R2)/R2</div>
-                  <div className="mt-0.5 text-sm font-bold text-[#06B6D4]">
+                  <div className="mt-0.5 text-sm font-bold text-[#38D2E8]">
                     {case1Math.trueRatio.toFixed(3)}x
                   </div>
                   <div className="text-[10px] text-slate-500">
                     ({r1Kohm} + {r2Kohm}) / {r2Kohm}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">COMPOSED GAIN (FW/TRUE)</div>
                   <div
                     className={`mt-0.5 text-sm font-bold ${
-                      case1Math.verdict === 'PASS' ? 'text-[#10B981]' : 'text-[#EF4444]'
+                      case1Math.verdict === 'PASS' ? 'text-[#34B87A]' : 'text-[#DC3C3C]'
                     }`}
                   >
                     {case1Math.compositionGain.toFixed(4)}x (
@@ -1258,12 +1258,12 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     V_rep = V_act × ({fwDivRatio.toFixed(2)} / {case1Math.trueRatio.toFixed(2)})
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">ACTUAL V @ OV TRIP (16.0V)</div>
                   <div
                     className={`mt-0.5 text-sm font-bold ${
                       case1Math.exactFalseOvActualV <= CHARGE_BAND_MAX_V
-                        ? 'text-[#EF4444]'
+                        ? 'text-[#DC3C3C]'
                         : 'text-slate-100'
                     }`}
                   >
@@ -1277,11 +1277,11 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                         : 'Clear of 13.8–14.4V alternator'}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">ACTUAL V @ UV TRIP (9.0V)</div>
                   <div
                     className={`mt-0.5 text-sm font-bold ${
-                      case1Math.missesUvProtection ? 'text-[#F59E0B]' : 'text-slate-100'
+                      case1Math.missesUvProtection ? 'text-[#E8A233]' : 'text-slate-100'
                     }`}
                   >
                     {case1Math.exactMissedUvActualV.toFixed(2)} V
@@ -1296,20 +1296,20 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
               {/* Flagged C Code Snippet & 1-Click Firmware Fix */}
               <div
-                className={`rounded-xl border p-3.5 ${
+                className={`rounded-[3px] border p-3.5 ${
                   case1Math.verdict === 'PASS'
-                    ? 'border-[#10B981]/40 bg-[#10B981]/5'
-                    : 'border-[#EF4444]/50 bg-[#EF4444]/5'
+                    ? 'border-[#34B87A]/40 bg-[#34B87A]/5'
+                    : 'border-[#DC3C3C]/50 bg-[#DC3C3C]/5'
                 }`}
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-mono-telemetry text-[11px] font-semibold text-slate-200">
-                    <Code2 className="h-3.5 w-3.5 text-[#06B6D4]" />
+                    <Code2 className="h-3.5 w-3.5 text-[#38D2E8]" />
                     <span>bsw/power/Adc_VbatMonitor.h</span>
                   </div>
                   <span
                     className={`font-mono-telemetry text-[10px] font-bold uppercase ${
-                      case1Math.verdict === 'PASS' ? 'text-[#10B981]' : 'text-[#EF4444]'
+                      case1Math.verdict === 'PASS' ? 'text-[#34B87A]' : 'text-[#DC3C3C]'
                     }`}
                   >
                     {case1Math.verdict === 'PASS'
@@ -1318,14 +1318,14 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   </span>
                 </div>
 
-                <pre className="overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F17] p-3 font-mono-telemetry text-[11px] leading-relaxed text-slate-300">
+                <pre className="overflow-x-auto rounded-lg border border-[#202830] bg-[#0B0F12] p-3 font-mono-telemetry text-[11px] leading-relaxed text-slate-300">
                   <code>
                     <span className="text-slate-500">{'// Line 42 — Transfer Scaling Macro\n'}</span>
                     <span
                       className={
                         case1Math.verdict === 'PASS'
-                          ? 'bg-emerald-500/15 text-[#10B981]'
-                          : 'bg-red-500/20 text-[#EF4444]'
+                          ? 'bg-emerald-500/15 text-[#34B87A]'
+                          : 'bg-red-500/20 text-[#DC3C3C]'
                       }
                     >
                       {`#define VBAT_DIV_RATIO ${Number.isInteger(fwDivRatio) ? `${fwDivRatio.toFixed(1)}f` : `${Number(fwDivRatio.toFixed(4))}f`}`}
@@ -1347,7 +1347,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <button
                     type="button"
                     onClick={() => setFwDivRatio(Number(case1Math.trueRatio.toFixed(4)))}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#10B981] px-3 py-1.5 text-xs font-semibold text-slate-950 shadow transition hover:brightness-110"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#34B87A] px-3 py-1.5 text-xs font-semibold text-slate-950 shadow transition hover:brightness-110"
                   >
                     <Wrench className="h-3.5 w-3.5" />
                     Apply Firmware Fix ({Number(case1Math.trueRatio.toFixed(3))}f)
@@ -1357,7 +1357,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             </div>
 
             {/* Right Column: Live Recharts Transfer-Composition Plot */}
-            <div className="flex flex-col rounded-xl border border-[#1F2937] bg-[#0B0F17] p-4 xl:col-span-7">
+            <div className="flex flex-col rounded-[3px] border border-[#202830] bg-[#0B0F12] p-4 xl:col-span-7">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
@@ -1369,7 +1369,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   </p>
                 </div>
                 {r1Kohm === 47 && Math.abs(fwDivRatio - 5.7) < 0.02 && (
-                  <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono-telemetry text-[10px] text-[#06B6D4]">
+                  <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono-telemetry text-[10px] text-[#38D2E8]">
                     Tip: Click &ldquo;Simulate Rev B ECO: 39 kΩ&rdquo; above to see 13.75V OV trip
                   </span>
                 )}
@@ -1381,7 +1381,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     data={case1Math.sweepData}
                     margin={{ top: 16, right: 24, left: 4, bottom: 16 }}
                   >
-                    <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
+                    <CartesianGrid stroke="#202830" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="actualV"
                       type="number"
@@ -1414,8 +1414,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#111827',
-                        borderColor: '#374151',
+                        backgroundColor: '#11161A',
+                        borderColor: '#2E3A44',
                         borderRadius: '0.5rem',
                         fontSize: '12px',
                       }}
@@ -1436,14 +1436,14 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     <ReferenceArea
                       x1={CHARGE_BAND_MIN_V}
                       x2={CHARGE_BAND_MAX_V}
-                      fill="#10B981"
+                      fill="#34B87A"
                       fillOpacity={0.14}
-                      stroke="#10B981"
+                      stroke="#34B87A"
                       strokeOpacity={0.4}
                       label={{
                         value: 'Charging 13.8–14.4V',
                         position: 'insideTop',
-                        fill: '#10B981',
+                        fill: '#34B87A',
                         fontSize: 10,
                       }}
                     />
@@ -1451,23 +1451,23 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     {/* Firmware Over-Voltage & Under-Voltage Threshold Lines */}
                     <ReferenceLine
                       y={VBAT_OV_LIMIT_V}
-                      stroke="#EF4444"
+                      stroke="#DC3C3C"
                       strokeDasharray="5 4"
                       label={{
                         value: 'FW OV Limit (16.0V)',
                         position: 'insideTopLeft',
-                        fill: '#EF4444',
+                        fill: '#DC3C3C',
                         fontSize: 10,
                       }}
                     />
                     <ReferenceLine
                       y={VBAT_UV_LIMIT_V}
-                      stroke="#F59E0B"
+                      stroke="#E8A233"
                       strokeDasharray="5 4"
                       label={{
                         value: 'FW UV Limit (9.0V)',
                         position: 'insideBottomRight',
-                        fill: '#F59E0B',
+                        fill: '#E8A233',
                         fontSize: 10,
                       }}
                     />
@@ -1478,7 +1478,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       case1Math.verdict === 'FAIL' && (
                         <ReferenceLine
                           x={Number(case1Math.exactFalseOvActualV.toFixed(2))}
-                          stroke="#EF4444"
+                          stroke="#DC3C3C"
                           strokeOpacity={0.5}
                           strokeDasharray="3 3"
                         />
@@ -1490,7 +1490,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                           x={Number(case1Math.exactFalseOvActualV.toFixed(2))}
                           y={VBAT_OV_LIMIT_V}
                           r={6}
-                          fill="#EF4444"
+                          fill="#DC3C3C"
                           stroke="#FEE2E2"
                           strokeWidth={2}
                           label={{
@@ -1508,7 +1508,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       case1Math.verdict === 'FAIL' && (
                         <ReferenceLine
                           x={Number(case1Math.exactMissedUvActualV.toFixed(2))}
-                          stroke="#F59E0B"
+                          stroke="#E8A233"
                           strokeOpacity={0.5}
                           strokeDasharray="3 3"
                         />
@@ -1520,7 +1520,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                           x={Number(case1Math.exactMissedUvActualV.toFixed(2))}
                           y={VBAT_UV_LIMIT_V}
                           r={6}
-                          fill="#F59E0B"
+                          fill="#E8A233"
                           stroke="#FEF3C7"
                           strokeWidth={2}
                           label={{
@@ -1536,7 +1536,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="monotone"
                       dataKey="idealV"
                       name="Ideal Actual Voltage (1:1)"
-                      stroke="#06B6D4"
+                      stroke="#38D2E8"
                       strokeWidth={2}
                       strokeDasharray="6 4"
                       dot={false}
@@ -1546,7 +1546,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="monotone"
                       dataKey="reportedV"
                       name="Firmware Reported Voltage"
-                      stroke={case1Math.verdict === 'PASS' ? '#10B981' : '#EF4444'}
+                      stroke={case1Math.verdict === 'PASS' ? '#34B87A' : '#DC3C3C'}
                       strokeWidth={2.75}
                       dot={false}
                       isAnimationActive={false}
@@ -1556,10 +1556,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               </div>
 
               {/* Engineering Proof Footer */}
-              <div className="mt-2 rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2 text-xs text-slate-300">
+              <div className="mt-2 rounded-lg border border-[#202830] bg-[#11161A] px-3 py-2 text-xs text-slate-300">
                 {case1Math.verdict === 'FAIL' ? (
                   <span>
-                    <strong className="text-[#EF4444]">HSI Violation Proven:</strong> At normal
+                    <strong className="text-[#DC3C3C]">HSI Violation Proven:</strong> At normal
                     alternator output (<code className="text-emerald-300">13.8V–14.4V</code>),
                     firmware calculates{' '}
                     <code className="text-red-300">
@@ -1568,19 +1568,19 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     </code>
                     . Over-voltage shutdown (<code className="text-red-300">16.0V</code>) trips
                     falsely at{' '}
-                    <strong className="font-mono-telemetry text-[#EF4444]">
+                    <strong className="font-mono-telemetry text-[#DC3C3C]">
                       {case1Math.exactFalseOvActualV.toFixed(2)}V
                     </strong>
                     , and brown-out UV (<code className="text-amber-300">9.0V</code>) goes
                     undetected down to{' '}
-                    <strong className="font-mono-telemetry text-[#F59E0B]">
+                    <strong className="font-mono-telemetry text-[#E8A233]">
                       {case1Math.exactMissedUvActualV.toFixed(2)}V
                     </strong>
                     .
                   </span>
                 ) : (
                   <span>
-                    <strong className="text-[#10B981]">Transfer Composition Verified:</strong>{' '}
+                    <strong className="text-[#34B87A]">Transfer Composition Verified:</strong>{' '}
                     Firmware scaling <code className="text-emerald-300">{fwDivRatio}f</code> matches
                     PCB divider <code className="text-cyan-300">{case1Math.trueRatio.toFixed(2)}</code>
                     . Alternator band (13.8V–14.4V) reports{' '}
@@ -1601,15 +1601,15 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           2. CASE 2 — FUEL SENDER FULL-TANK FALSE SHORT
          ===================================================================== */}
       {showCase2 && (
-        <section className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F2937] pb-3.5">
+        <section className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#202830] pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Fuel className="h-4 w-4 text-[#F59E0B]" />
+                <Fuel className="h-4 w-4 text-[#E8A233]" />
                 <h3 className="text-sm font-semibold text-slate-100 sm:text-base">
                   CASE 2 — Fuel Sender Full-Tank False Short
                 </h3>
-                <span className="rounded bg-[#0B0F17] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
+                <span className="rounded bg-[#0B0F12] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
                   Pin MCU_PA7 • ADC1_CH7 • Ratiometric 12-Bit
                 </span>
               </div>
@@ -1622,13 +1622,13 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-[#1F2937] bg-[#0B0F17] p-0.5 text-[11px]">
+              <div className="inline-flex rounded-lg border border-[#202830] bg-[#0B0F12] p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setFuelChartZoom('boundary')}
                   className={`rounded-md px-2.5 py-1 font-medium transition ${
                     fuelChartZoom === 'boundary'
-                      ? 'bg-[#06B6D4]/20 text-[#06B6D4]'
+                      ? 'bg-[#38D2E8]/20 text-[#38D2E8]'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -1639,7 +1639,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   onClick={() => setFuelChartZoom('full')}
                   className={`rounded-md px-2.5 py-1 font-medium transition ${
                     fuelChartZoom === 'full'
-                      ? 'bg-[#06B6D4]/20 text-[#06B6D4]'
+                      ? 'bg-[#38D2E8]/20 text-[#38D2E8]'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -1662,7 +1662,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-12">
             {/* Left Column: Controls, Tolerance Spread & Recommended Fix */}
             <div className="space-y-4 xl:col-span-5">
-              <div className="space-y-3 rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5">
+              <div className="space-y-3 rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Firmware Short-to-GND Diagnostic &amp; Component Tolerances
                 </div>
@@ -1673,7 +1673,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     <label htmlFor="c2-short-raw" className="font-medium text-slate-200">
                       Firmware <code className="text-amber-300">FUEL_SHORT_RAW</code> (ADC counts)
                     </label>
-                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono-telemetry text-xs font-bold text-[#F59E0B]">
+                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono-telemetry text-xs font-bold text-[#E8A233]">
                       {fuelShortRaw} cts (≈ {case2Math.currentThresholdOhm.toFixed(1)} Ω)
                     </span>
                   </div>
@@ -1685,22 +1685,22 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     step={1}
                     value={fuelShortRaw}
                     onChange={(e) => setFuelShortRaw(Number(e.target.value))}
-                    className="mt-2 h-2 w-full cursor-pointer accent-[#F59E0B]"
+                    className="mt-2 h-2 w-full cursor-pointer accent-[#E8A233]"
                   />
                   <div className="mt-1 flex justify-between font-mono-telemetry text-[10px] text-slate-500">
                     <span>10 cts (0.8Ω)</span>
-                    <span className="text-[#10B981]">
+                    <span className="text-[#34B87A]">
                       Safe: {case2Math.recommendedSafeRaw} cts (~
                       {case2Math.recommendedSafeOhm.toFixed(1)}Ω)
                     </span>
-                    <span className="text-[#EF4444]">Full Min: {case2Math.adcFullMin} cts</span>
+                    <span className="text-[#DC3C3C]">Full Min: {case2Math.adcFullMin} cts</span>
                     <span>150 cts</span>
                   </div>
                 </div>
 
                 {/* Secondary Component Tolerance Controls */}
                 <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                  <div className="rounded-lg border border-[#1F2937] bg-[#111827] p-2">
+                  <div className="rounded-lg border border-[#202830] bg-[#11161A] p-2">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">R_pu</span>
                       <span className="font-mono-telemetry text-cyan-300">{rpuNomOhm}Ω</span>
@@ -1713,10 +1713,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={10}
                       value={rpuNomOhm}
                       onChange={(e) => setRpuNomOhm(Number(e.target.value))}
-                      className="mt-1.5 h-1 w-full cursor-pointer accent-[#06B6D4]"
+                      className="mt-1.5 h-1 w-full cursor-pointer accent-[#38D2E8]"
                     />
                   </div>
-                  <div className="rounded-lg border border-[#1F2937] bg-[#111827] p-2">
+                  <div className="rounded-lg border border-[#202830] bg-[#11161A] p-2">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">R_pu Tol</span>
                       <span className="font-mono-telemetry text-cyan-300">±{rpuTolPct}%</span>
@@ -1729,10 +1729,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.5}
                       value={rpuTolPct}
                       onChange={(e) => setRpuTolPct(Number(e.target.value))}
-                      className="mt-1.5 h-1 w-full cursor-pointer accent-[#06B6D4]"
+                      className="mt-1.5 h-1 w-full cursor-pointer accent-[#38D2E8]"
                     />
                   </div>
-                  <div className="rounded-lg border border-[#1F2937] bg-[#111827] p-2">
+                  <div className="rounded-lg border border-[#202830] bg-[#11161A] p-2">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">R_full</span>
                       <span className="font-mono-telemetry text-cyan-300">
@@ -1747,7 +1747,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.5}
                       value={rsFullTolOhm}
                       onChange={(e) => setRsFullTolOhm(Number(e.target.value))}
-                      className="mt-1.5 h-1 w-full cursor-pointer accent-[#06B6D4]"
+                      className="mt-1.5 h-1 w-full cursor-pointer accent-[#38D2E8]"
                     />
                   </div>
                 </div>
@@ -1755,25 +1755,25 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
               {/* Worst-Case Corner Code Readouts */}
               <div className="grid grid-cols-3 gap-2 font-mono-telemetry text-xs">
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">FULL MIN (WC)</div>
-                  <div className="mt-0.5 text-sm font-bold text-[#EF4444]">
+                  <div className="mt-0.5 text-sm font-bold text-[#DC3C3C]">
                     {case2Math.adcFullMin} cts
                   </div>
                   <div className="text-[10px] text-slate-500">
                     {case2Math.rsFullMin}Ω / {case2Math.rpuMax.toFixed(1)}Ω
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">FULL NOMINAL</div>
-                  <div className="mt-0.5 text-sm font-bold text-[#06B6D4]">
+                  <div className="mt-0.5 text-sm font-bold text-[#38D2E8]">
                     {case2Math.adcFullNom} cts
                   </div>
                   <div className="text-[10px] text-slate-500">
                     {rsFullNomOhm}Ω / {rpuNomOhm}Ω
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2.5">
+                <div className="rounded-lg border border-[#202830] bg-[#0B0F12] p-2.5">
                   <div className="text-[10px] text-slate-400">FULL MAX / EMPTY</div>
                   <div className="mt-0.5 text-sm font-bold text-slate-200">
                     {case2Math.adcFullMax} / {case2Math.adcEmptyNom}
@@ -1783,31 +1783,31 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               </div>
 
               {/* Visual ADC Code Collision Number-Line (0 .. 160 counts) */}
-              <div className="rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5">
+              <div className="rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5">
                 <div className="mb-2 flex items-center justify-between text-[11px]">
                   <span className="font-semibold uppercase tracking-wider text-slate-300">
                     12-Bit ADC Count Domain (0–160 Counts)
                   </span>
                   {case2Math.hasFalseTrigger ? (
-                    <span className="font-mono-telemetry font-bold text-[#EF4444]">
+                    <span className="font-mono-telemetry font-bold text-[#DC3C3C]">
                       COLLISION: {case2Math.overlapLowCode}–{case2Math.overlapHighCode} cts
                     </span>
                   ) : (
-                    <span className="font-mono-telemetry font-bold text-[#10B981]">
+                    <span className="font-mono-telemetry font-bold text-[#34B87A]">
                       SEPARATION: +{case2Math.marginCounts} cts
                     </span>
                   )}
                 </div>
 
-                <div className="relative h-9 w-full overflow-hidden rounded-lg border border-[#1F2937] bg-[#111827]">
+                <div className="relative h-9 w-full overflow-hidden rounded-lg border border-[#202830] bg-[#11161A]">
                   {/* Firmware Fault Zone: 0 .. fuelShortRaw */}
                   <div
-                    className="absolute inset-y-0 left-0 bg-[#EF4444]/20 border-r-2 border-[#F59E0B]"
+                    className="absolute inset-y-0 left-0 bg-[#DC3C3C]/20 border-r-2 border-[#E8A233]"
                     style={{ width: `${Math.min(100, (fuelShortRaw / 160) * 100)}%` }}
                   />
                   {/* Healthy Full-Tank Window: adcFullMin .. adcFullMax */}
                   <div
-                    className="absolute inset-y-1.5 rounded bg-[#06B6D4]/25 border border-[#06B6D4]"
+                    className="absolute inset-y-1.5 rounded bg-[#38D2E8]/25 border border-[#38D2E8]"
                     style={{
                       left: `${Math.min(100, (case2Math.adcFullMin / 160) * 100)}%`,
                       width: `${Math.max(2, ((case2Math.adcFullMax - case2Math.adcFullMin) / 160) * 100)}%`,
@@ -1816,7 +1816,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   {/* Overlap Highlight (e.g. 96..100) */}
                   {case2Math.hasFalseTrigger && (
                     <div
-                      className="absolute inset-y-0 bg-[#EF4444]/75 animate-pulse"
+                      className="absolute inset-y-0 bg-[#DC3C3C]/75 animate-pulse"
                       style={{
                         left: `${(case2Math.overlapLowCode / 160) * 100}%`,
                         width: `${Math.max(1.5, ((case2Math.overlapHighCode - case2Math.overlapLowCode) / 160) * 100)}%`,
@@ -1825,16 +1825,16 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   )}
                   {/* Safe Recommended Marker */}
                   <div
-                    className="absolute inset-y-0 w-0.5 bg-[#10B981]"
+                    className="absolute inset-y-0 w-0.5 bg-[#34B87A]"
                     style={{ left: `${(case2Math.recommendedSafeRaw / 160) * 100}%` }}
                   />
                 </div>
                 <div className="mt-1.5 flex justify-between font-mono-telemetry text-[10px] text-slate-400">
                   <span>0 (GND)</span>
-                  <span className="text-[#10B981]">
+                  <span className="text-[#34B87A]">
                     Safe={case2Math.recommendedSafeRaw}
                   </span>
-                  <span className="text-[#EF4444]">
+                  <span className="text-[#DC3C3C]">
                     Healthy=[{case2Math.adcFullMin}..{case2Math.adcFullMax}]
                   </span>
                 </div>
@@ -1842,16 +1842,16 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
               {/* Safe Recommended Threshold Callout & 1-Click Fix */}
               <div
-                className={`rounded-xl border p-3.5 ${
+                className={`rounded-[3px] border p-3.5 ${
                   case2Math.verdict === 'PASS'
-                    ? 'border-[#10B981]/40 bg-[#10B981]/5'
-                    : 'border-[#EF4444]/50 bg-[#EF4444]/5'
+                    ? 'border-[#34B87A]/40 bg-[#34B87A]/5'
+                    : 'border-[#DC3C3C]/50 bg-[#DC3C3C]/5'
                 }`}
               >
                 <div className="font-mono-telemetry text-xs text-slate-200">
                   {case2Math.hasFalseTrigger ? (
                     <>
-                      <span className="font-bold text-[#EF4444]">FALSE TRIGGER:</span> Healthy
+                      <span className="font-bold text-[#DC3C3C]">FALSE TRIGGER:</span> Healthy
                       full-tank tolerance codes{' '}
                       <code className="text-red-300">
                         {case2Math.overlapLowCode}–{case2Math.overlapHighCode}
@@ -1862,7 +1862,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     </>
                   ) : (
                     <>
-                      <span className="font-bold text-[#10B981]">VERIFIED SAFE:</span>{' '}
+                      <span className="font-bold text-[#34B87A]">VERIFIED SAFE:</span>{' '}
                       <code className="text-emerald-300">FUEL_SHORT_RAW = {fuelShortRaw}</code>{' '}
                       provides <code className="text-emerald-300">+{case2Math.marginCounts}</code>{' '}
                       counts guardband below worst-case full tank ({case2Math.adcFullMin} cts).
@@ -1872,7 +1872,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono-telemetry text-[11px] text-slate-400">
                     Auto-Calculated Safe Threshold:{' '}
-                    <strong className="text-[#10B981]">
+                    <strong className="text-[#34B87A]">
                       {case2Math.recommendedSafeRaw} counts (≈{' '}
                       {case2Math.recommendedSafeOhm.toFixed(1)} Ω)
                     </strong>
@@ -1880,7 +1880,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <button
                     type="button"
                     onClick={() => setFuelShortRaw(case2Math.recommendedSafeRaw)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#10B981] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#34B87A] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
                   >
                     <Wrench className="h-3.5 w-3.5" />
                     Apply Safe Threshold ({case2Math.recommendedSafeRaw} cts)
@@ -1890,7 +1890,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             </div>
 
             {/* Right Column: Live Recharts Ratiometric Tolerance Plot */}
-            <div className="flex flex-col rounded-xl border border-[#1F2937] bg-[#0B0F17] p-4 xl:col-span-7">
+            <div className="flex flex-col rounded-[3px] border border-[#202830] bg-[#0B0F12] p-4 xl:col-span-7">
               <div className="mb-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
                   Ratiometric ADC Transfer Envelope vs. Sender Resistance R_s
@@ -1907,7 +1907,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     data={case2Math.curveData}
                     margin={{ top: 16, right: 24, left: 4, bottom: 16 }}
                   >
-                    <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
+                    <CartesianGrid stroke="#202830" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="rsOhm"
                       type="number"
@@ -1937,8 +1937,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#111827',
-                        borderColor: '#374151',
+                        backgroundColor: '#11161A',
+                        borderColor: '#2E3A44',
                         borderRadius: '0.5rem',
                         fontSize: '12px',
                       }}
@@ -1950,7 +1950,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     <ReferenceArea
                       y1={0}
                       y2={fuelShortRaw}
-                      fill="#EF4444"
+                      fill="#DC3C3C"
                       fillOpacity={0.13}
                     />
 
@@ -1958,14 +1958,14 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     <ReferenceArea
                       x1={case2Math.rsFullMin}
                       x2={case2Math.rsFullMax}
-                      fill="#06B6D4"
+                      fill="#38D2E8"
                       fillOpacity={0.14}
-                      stroke="#06B6D4"
+                      stroke="#38D2E8"
                       strokeOpacity={0.45}
                       label={{
                         value: `Full Tank (${case2Math.rsFullMin}–${case2Math.rsFullMax}Ω)`,
                         position: 'insideTop',
-                        fill: '#06B6D4',
+                        fill: '#38D2E8',
                         fontSize: 10,
                       }}
                     />
@@ -1973,13 +1973,13 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     {/* Firmware Short Threshold Line */}
                     <ReferenceLine
                       y={fuelShortRaw}
-                      stroke="#F59E0B"
+                      stroke="#E8A233"
                       strokeWidth={2}
                       strokeDasharray="6 3"
                       label={{
                         value: `FUEL_SHORT_RAW = ${fuelShortRaw}`,
                         position: 'insideTopRight',
-                        fill: '#F59E0B',
+                        fill: '#E8A233',
                         fontSize: 10,
                       }}
                     />
@@ -1987,13 +1987,13 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     {/* Safe Recommended Threshold Line */}
                     <ReferenceLine
                       y={case2Math.recommendedSafeRaw}
-                      stroke="#10B981"
+                      stroke="#34B87A"
                       strokeWidth={1.75}
                       strokeDasharray="4 4"
                       label={{
                         value: `Safe Recommended = ${case2Math.recommendedSafeRaw} cts (~${case2Math.recommendedSafeOhm.toFixed(1)}Ω)`,
                         position: 'insideBottomRight',
-                        fill: '#10B981',
+                        fill: '#34B87A',
                         fontSize: 10,
                       }}
                     />
@@ -2003,7 +2003,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       x={case2Math.rsFullMin}
                       y={case2Math.adcFullMin}
                       r={6}
-                      fill={case2Math.hasFalseTrigger ? '#EF4444' : '#10B981'}
+                      fill={case2Math.hasFalseTrigger ? '#DC3C3C' : '#34B87A'}
                       stroke="#F8FAFC"
                       strokeWidth={2}
                       label={{
@@ -2028,7 +2028,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="monotone"
                       dataKey="adcNom"
                       name="Nominal ADC Curve"
-                      stroke="#06B6D4"
+                      stroke="#38D2E8"
                       strokeWidth={2.25}
                       dot={false}
                       isAnimationActive={false}
@@ -2037,7 +2037,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="monotone"
                       dataKey="adcMin"
                       name="Min Corner (Rpu +1%)"
-                      stroke="#EF4444"
+                      stroke="#DC3C3C"
                       strokeWidth={2.25}
                       dot={false}
                       isAnimationActive={false}
@@ -2054,19 +2054,19 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           3. CASE 3 — COLD-CRANK RESET-STATE BUZZER CHIRP
          ===================================================================== */}
       {showCase3 && (
-        <section className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F2937] pb-3.5">
+        <section className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#202830] pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 {case3Math.activeDriverEnergized ? (
-                  <Volume2 className="h-4 w-4 text-[#EF4444]" />
+                  <Volume2 className="h-4 w-4 text-[#DC3C3C]" />
                 ) : (
-                  <VolumeX className="h-4 w-4 text-[#10B981]" />
+                  <VolumeX className="h-4 w-4 text-[#34B87A]" />
                 )}
                 <h3 className="text-sm font-semibold text-slate-100 sm:text-base">
                   CASE 3 — Cold-Crank Reset-State Buzzer Chirp
                 </h3>
-                <span className="rounded bg-[#0B0F17] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
+                <span className="rounded bg-[#0B0F12] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
                   Pin MCU_PA8 • Active-High Chime Driver • ASIL-A
                 </span>
               </div>
@@ -2089,9 +2089,9 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
           {/* Hazard Alert Banner */}
           {case3Math.resetHazardExists && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/15 px-4 py-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#DC3C3C]/60 bg-[#DC3C3C]/15 px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <AlertTriangle className="h-5 w-5 shrink-0 text-[#EF4444]" />
+                <AlertTriangle className="h-5 w-5 shrink-0 text-[#DC3C3C]" />
                 <div className="font-mono-telemetry text-xs font-bold text-[#FCA5A5] sm:text-sm">
                   HAZARD: Audible buzzer chirp on cold-crank brown-out
                 </div>
@@ -2107,7 +2107,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             {/* Left Column: MCU State Toggle, Interactive Schematic & Fix */}
             <div className="space-y-4 xl:col-span-6">
               {/* Primary MCU State Toggle: RUNNING vs RESET (Hi-Z) */}
-              <div className="rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5">
+              <div className="rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5">
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   1. Toggle MCU Pin State (Inspect Live Nodal Voltage)
                 </div>
@@ -2115,10 +2115,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <button
                     type="button"
                     onClick={() => setMcuState('RUNNING')}
-                    className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                    className={`flex flex-col items-start rounded-[3px] border p-3 text-left transition ${
                       mcuState === 'RUNNING'
-                        ? 'border-[#06B6D4] bg-[#06B6D4]/15 text-slate-100'
-                        : 'border-[#1F2937] bg-[#111827] text-slate-400 hover:border-slate-600'
+                        ? 'border-[#38D2E8] bg-[#38D2E8]/15 text-slate-100'
+                        : 'border-[#202830] bg-[#11161A] text-slate-400 hover:border-slate-600'
                     }`}
                   >
                     <span className="font-mono-telemetry text-xs font-bold">
@@ -2132,12 +2132,12 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <button
                     type="button"
                     onClick={() => setMcuState('RESET_HIZ')}
-                    className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                    className={`flex flex-col items-start rounded-[3px] border p-3 text-left transition ${
                       mcuState === 'RESET_HIZ'
                         ? case3Math.resetHazardExists
-                          ? 'border-[#EF4444] bg-[#EF4444]/15 text-slate-100'
-                          : 'border-[#10B981] bg-[#10B981]/15 text-slate-100'
-                        : 'border-[#1F2937] bg-[#111827] text-slate-400 hover:border-slate-600'
+                          ? 'border-[#DC3C3C] bg-[#DC3C3C]/15 text-slate-100'
+                          : 'border-[#34B87A] bg-[#34B87A]/15 text-slate-100'
+                        : 'border-[#202830] bg-[#11161A] text-slate-400 hover:border-slate-600'
                     }`}
                   >
                     <span className="font-mono-telemetry text-xs font-bold">
@@ -2164,7 +2164,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={10}
                       value={extBiasKohm}
                       onChange={(e) => setExtBiasKohm(Number(e.target.value))}
-                      className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#06B6D4]"
+                      className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#38D2E8]"
                     />
                   </div>
                   <div>
@@ -2182,21 +2182,21 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       step={0.1}
                       value={crankVddIoV}
                       onChange={(e) => setCrankVddIoV(Number(e.target.value))}
-                      className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#06B6D4]"
+                      className="mt-1.5 h-1.5 w-full cursor-pointer accent-[#38D2E8]"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Live SVG Circuit Topology Diagram */}
-              <div className="rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5">
+              <div className="rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5">
                 <div className="mb-2 flex items-center justify-between text-[11px]">
                   <span className="font-semibold uppercase tracking-wider text-slate-300">
                     Live Nodal Circuit Solver — Node <code className="text-cyan-300">CHIME_EN</code>
                   </span>
                   <span
                     className={`font-mono-telemetry font-bold ${
-                      case3Math.activeDriverEnergized ? 'text-[#EF4444]' : 'text-[#10B981]'
+                      case3Math.activeDriverEnergized ? 'text-[#DC3C3C]' : 'text-[#34B87A]'
                     }`}
                   >
                     V_gate = {case3Math.activeNodeVoltageV.toFixed(3)} V (
@@ -2206,7 +2206,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
                 <svg
                   viewBox="0 0 520 185"
-                  className="h-44 w-full rounded-lg border border-[#1F2937] bg-[#111827]"
+                  className="h-44 w-full rounded-lg border border-[#202830] bg-[#11161A]"
                   role="img"
                   aria-label="Cold-crank buzzer circuit diagram"
                 >
@@ -2218,7 +2218,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     height="86"
                     rx="8"
                     fill="#0B0F17"
-                    stroke={mcuState === 'RESET_HIZ' ? '#F59E0B' : '#06B6D4'}
+                    stroke={mcuState === 'RESET_HIZ' ? '#E8A233' : '#38D2E8'}
                     strokeWidth="1.75"
                   />
                   <text x="28" y="74" fill="#E2E8F0" fontSize="11" fontWeight="bold">
@@ -2227,7 +2227,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <text
                     x="28"
                     y="94"
-                    fill={mcuState === 'RESET_HIZ' ? '#F59E0B' : '#10B981'}
+                    fill={mcuState === 'RESET_HIZ' ? '#E8A233' : '#34B87A'}
                     fontSize="10"
                     fontFamily="monospace"
                   >
@@ -2243,14 +2243,14 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     y1="95"
                     x2="345"
                     y2="95"
-                    stroke={case3Math.activeDriverEnergized ? '#EF4444' : '#06B6D4'}
+                    stroke={case3Math.activeDriverEnergized ? '#DC3C3C' : '#38D2E8'}
                     strokeWidth="3"
                   />
                   <circle
                     cx="248"
                     cy="95"
                     r="4.5"
-                    fill={case3Math.activeDriverEnergized ? '#EF4444' : '#06B6D4'}
+                    fill={case3Math.activeDriverEnergized ? '#DC3C3C' : '#38D2E8'}
                   />
 
                   {/* External 100k Pull-Up OR Pull-Down Branch */}
@@ -2259,14 +2259,14 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       <text
                         x="208"
                         y="20"
-                        fill="#F59E0B"
+                        fill="#E8A233"
                         fontSize="10"
                         fontFamily="monospace"
                         fontWeight="bold"
                       >
                         VDD_IO ({crankVddIoV.toFixed(1)}V)
                       </text>
-                      <line x1="248" y1="26" x2="248" y2="42" stroke="#F59E0B" strokeWidth="2" />
+                      <line x1="248" y1="26" x2="248" y2="42" stroke="#E8A233" strokeWidth="2" />
                       <rect
                         x="234"
                         y="42"
@@ -2274,20 +2274,20 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                         height="34"
                         rx="3"
                         fill="#1F2937"
-                        stroke="#EF4444"
+                        stroke="#DC3C3C"
                         strokeWidth="1.75"
                       />
                       <text x="268" y="57" fill="#FCA5A5" fontSize="10" fontFamily="monospace">
                         R_ext = {extBiasKohm}kΩ
                       </text>
-                      <text x="268" y="70" fill="#EF4444" fontSize="9.5" fontFamily="monospace">
+                      <text x="268" y="70" fill="#DC3C3C" fontSize="9.5" fontFamily="monospace">
                         (Pull-Up!)
                       </text>
-                      <line x1="248" y1="76" x2="248" y2="95" stroke="#EF4444" strokeWidth="2" />
+                      <line x1="248" y1="76" x2="248" y2="95" stroke="#DC3C3C" strokeWidth="2" />
                     </>
                   ) : (
                     <>
-                      <line x1="248" y1="95" x2="248" y2="114" stroke="#10B981" strokeWidth="2" />
+                      <line x1="248" y1="95" x2="248" y2="114" stroke="#34B87A" strokeWidth="2" />
                       <rect
                         x="234"
                         y="114"
@@ -2295,16 +2295,16 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                         height="34"
                         rx="3"
                         fill="#1F2937"
-                        stroke="#10B981"
+                        stroke="#34B87A"
                         strokeWidth="1.75"
                       />
                       <text x="268" y="129" fill="#6EE7B7" fontSize="10" fontFamily="monospace">
                         R_ext = {extBiasKohm}kΩ
                       </text>
-                      <text x="268" y="142" fill="#10B981" fontSize="9.5" fontFamily="monospace">
+                      <text x="268" y="142" fill="#34B87A" fontSize="9.5" fontFamily="monospace">
                         (Pull-Down)
                       </text>
-                      <line x1="248" y1="148" x2="248" y2="165" stroke="#10B981" strokeWidth="2" />
+                      <line x1="248" y1="148" x2="248" y2="165" stroke="#34B87A" strokeWidth="2" />
                       <line x1="236" y1="165" x2="260" y2="165" stroke="#94A3B8" strokeWidth="2" />
                       <text x="215" y="177" fill="#94A3B8" fontSize="9.5" fontFamily="monospace">
                         GND (0V)
@@ -2320,7 +2320,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     height="98"
                     rx="8"
                     fill={case3Math.activeDriverEnergized ? 'rgba(239,68,68,0.16)' : '#0B0F17'}
-                    stroke={case3Math.activeDriverEnergized ? '#EF4444' : '#10B981'}
+                    stroke={case3Math.activeDriverEnergized ? '#DC3C3C' : '#34B87A'}
                     strokeWidth="1.75"
                   />
                   <text x="357" y="68" fill="#E2E8F0" fontSize="11" fontWeight="bold">
@@ -2342,7 +2342,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <text
                     x="357"
                     y="126"
-                    fill={case3Math.activeDriverEnergized ? '#EF4444' : '#10B981'}
+                    fill={case3Math.activeDriverEnergized ? '#DC3C3C' : '#34B87A'}
                     fontSize="10.5"
                     fontFamily="monospace"
                     fontWeight="bold"
@@ -2363,7 +2363,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       <button
                         type="button"
                         onClick={() => setBiasTopology('PULLDOWN_100K')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#10B981] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#34B87A] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
                       >
                         <Wrench className="h-3.5 w-3.5" />
                         Fix PCB: Move {extBiasKohm} kΩ to Pull-Down
@@ -2372,7 +2372,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       <button
                         type="button"
                         onClick={() => setBiasTopology('PULLUP_100K')}
-                        className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-[#F59E0B] transition hover:bg-amber-500/25"
+                        className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-[#E8A233] transition hover:bg-amber-500/25"
                       >
                         Re-inject {extBiasKohm} kΩ Pull-Up Bug
                       </button>
@@ -2383,7 +2383,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             </div>
 
             {/* Right Column: Cold-Crank Brown-Out Transient Plot (0..100ms) */}
-            <div className="flex flex-col rounded-xl border border-[#1F2937] bg-[#0B0F17] p-4 xl:col-span-6">
+            <div className="flex flex-col rounded-[3px] border border-[#202830] bg-[#0B0F12] p-4 xl:col-span-6">
               <div className="mb-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
                   Cold-Crank Brown-Out Reset Transient (0–100 ms)
@@ -2401,7 +2401,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     data={case3Math.transientData}
                     margin={{ top: 14, right: 20, left: 0, bottom: 14 }}
                   >
-                    <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
+                    <CartesianGrid stroke="#202830" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="timeMs"
                       stroke="#94A3B8"
@@ -2430,8 +2430,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#111827',
-                        borderColor: '#374151',
+                        backgroundColor: '#11161A',
+                        borderColor: '#2E3A44',
                         borderRadius: '0.5rem',
                         fontSize: '12px',
                       }}
@@ -2443,7 +2443,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     <ReferenceArea
                       x1={18}
                       x2={60}
-                      fill={case3Math.resetHazardExists ? '#EF4444' : '#06B6D4'}
+                      fill={case3Math.resetHazardExists ? '#DC3C3C' : '#38D2E8'}
                       fillOpacity={0.14}
                       label={{
                         value: 'MCU POR Reset (Hi-Z 42ms)',
@@ -2455,12 +2455,12 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
                     <ReferenceLine
                       y={case3Math.driverThresholdV}
-                      stroke="#F59E0B"
+                      stroke="#E8A233"
                       strokeDasharray="5 4"
                       label={{
                         value: 'Active-High Chime V_th (1.20V)',
                         position: 'insideBottomRight',
-                        fill: '#F59E0B',
+                        fill: '#E8A233',
                         fontSize: 10,
                       }}
                     />
@@ -2469,7 +2469,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="stepAfter"
                       dataKey="vGateV"
                       name="Chime Driver V_gate (V)"
-                      stroke={case3Math.resetHazardExists ? '#EF4444' : '#10B981'}
+                      stroke={case3Math.resetHazardExists ? '#DC3C3C' : '#34B87A'}
                       strokeWidth={2.75}
                       dot={false}
                       isAnimationActive={false}
@@ -2478,7 +2478,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="monotone"
                       dataKey="vddIoV"
                       name="MCU VDD_IO Rail (V)"
-                      stroke="#06B6D4"
+                      stroke="#38D2E8"
                       strokeWidth={1.5}
                       strokeDasharray="4 4"
                       dot={false}
@@ -2489,17 +2489,17 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               </div>
 
               <div className="mt-2 grid grid-cols-2 gap-2 font-mono-telemetry text-xs">
-                <div className="rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2">
+                <div className="rounded-lg border border-[#202830] bg-[#11161A] px-3 py-2">
                   <span className="text-slate-400">RUNNING V_gate: </span>
-                  <span className="font-semibold text-[#10B981]">
+                  <span className="font-semibold text-[#34B87A]">
                     {(case3Math.vGateRunningV * 1000).toFixed(2)} mV (Silent)
                   </span>
                 </div>
-                <div className="rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2">
+                <div className="rounded-lg border border-[#202830] bg-[#11161A] px-3 py-2">
                   <span className="text-slate-400">RESET (Hi-Z) V_gate: </span>
                   <span
                     className={`font-semibold ${
-                      case3Math.resetHazardExists ? 'text-[#EF4444]' : 'text-[#10B981]'
+                      case3Math.resetHazardExists ? 'text-[#DC3C3C]' : 'text-[#34B87A]'
                     }`}
                   >
                     {case3Math.vGateResetV.toFixed(2)} V (
@@ -2516,15 +2516,15 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           4. CASE 4 — VARIANT DNP PHANTOM ICE WARNING
          ===================================================================== */}
       {showCase4 && (
-        <section className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F2937] pb-3.5">
+        <section className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#202830] pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Snowflake className="h-4 w-4 text-[#06B6D4]" />
+                <Snowflake className="h-4 w-4 text-[#38D2E8]" />
                 <h3 className="text-sm font-semibold text-slate-100 sm:text-base">
                   CASE 4 — Variant DNP Phantom Ice Warning
                 </h3>
-                <span className="rounded bg-[#0B0F17] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
+                <span className="rounded bg-[#0B0F12] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-400">
                   Cluster Pin MCU_PA5 • ADC1_CH5 • 150% Variant BOM Matrix
                 </span>
               </div>
@@ -2551,9 +2551,9 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
           {/* Phantom Ice Warning Cluster Telltale Alert */}
           {case4Math.activeCell.phantomIceHazard && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/15 px-4 py-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#DC3C3C]/60 bg-[#DC3C3C]/15 px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <Snowflake className="h-5 w-5 shrink-0 animate-pulse text-[#EF4444]" />
+                <Snowflake className="h-5 w-5 shrink-0 animate-pulse text-[#DC3C3C]" />
                 <div className="font-mono-telemetry text-xs font-bold text-[#FCA5A5] sm:text-sm">
                   FLAGGED: PHANTOM ICE WARNING TELLTALE (BASE DNP → ADC 4095 → -40.0 °C at{' '}
                   {ambientTempC} °C Ambient!)
@@ -2562,7 +2562,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               <button
                 type="button"
                 onClick={() => setSelectedFwCoding('FW_BASE')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#10B981] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-[#34B87A] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
               >
                 <Wrench className="h-3.5 w-3.5" />
                 Align Variant Coding (FW_BASE)
@@ -2573,7 +2573,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-12">
             {/* Left Column: Interactive 2x2 Variant Matrix & Ambient Slider */}
             <div className="space-y-4 xl:col-span-7">
-              <div className="rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5">
+              <div className="rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                     Interactive 2×2 Matrix: Assembly Variant (BOM) × Firmware Variant Coding
@@ -2583,10 +2583,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
 
                 {/* Column Headers */}
                 <div className="mb-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="rounded bg-[#111827] px-3 py-1.5 text-center font-mono-telemetry text-[11px] font-semibold text-cyan-300">
+                  <div className="rounded bg-[#11161A] px-3 py-1.5 text-center font-mono-telemetry text-[11px] font-semibold text-cyan-300">
                     FW Coding: PREMIUM (NTC LUT Active)
                   </div>
-                  <div className="rounded bg-[#111827] px-3 py-1.5 text-center font-mono-telemetry text-[11px] font-semibold text-slate-300">
+                  <div className="rounded bg-[#11161A] px-3 py-1.5 text-center font-mono-telemetry text-[11px] font-semibold text-slate-300">
                     FW Coding: BASE (NTC Masked / SNA)
                   </div>
                 </div>
@@ -2598,11 +2598,11 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       cell.hwVariant === selectedHwVariant && cell.fwCoding === selectedFwCoding;
                     const borderClass = isSelected
                       ? cell.verdict === 'FAIL'
-                        ? 'border-[#EF4444] ring-1 ring-[#EF4444]/60 bg-[#EF4444]/10'
+                        ? 'border-[#DC3C3C] ring-1 ring-[#DC3C3C]/60 bg-[#DC3C3C]/10'
                         : cell.verdict === 'WARN'
-                          ? 'border-[#F59E0B] ring-1 ring-[#F59E0B]/50 bg-[#F59E0B]/10'
-                          : 'border-[#06B6D4] ring-1 ring-[#06B6D4]/50 bg-[#06B6D4]/10'
-                      : 'border-[#1F2937] bg-[#111827] hover:border-slate-600';
+                          ? 'border-[#E8A233] ring-1 ring-[#E8A233]/50 bg-[#E8A233]/10'
+                          : 'border-[#38D2E8] ring-1 ring-[#38D2E8]/50 bg-[#38D2E8]/10'
+                      : 'border-[#202830] bg-[#11161A] hover:border-slate-600';
 
                     return (
                       <button
@@ -2612,7 +2612,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                           setSelectedHwVariant(cell.hwVariant);
                           setSelectedFwCoding(cell.fwCoding);
                         }}
-                        className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${borderClass}`}
+                        className={`flex flex-col justify-between rounded-[3px] border p-3.5 text-left transition ${borderClass}`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
@@ -2623,11 +2623,11 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                             <div className="mt-0.5 text-[11px] text-slate-400">
                               NTC:{' '}
                               {cell.ntcPopulated ? (
-                                <span className="text-[#10B981]">
+                                <span className="text-[#34B87A]">
                                   POPULATED ({cell.rNtcEffectiveKohm} kΩ)
                                 </span>
                               ) : (
-                                <span className="font-semibold text-[#F59E0B]">
+                                <span className="font-semibold text-[#E8A233]">
                                   DNP (10 kΩ Pull-Up Only)
                                 </span>
                               )}
@@ -2636,7 +2636,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                           <VerdictBadge verdict={cell.verdict} />
                         </div>
 
-                        <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-lg border border-[#1F2937] bg-[#0B0F17] p-2 font-mono-telemetry text-[11px]">
+                        <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-lg border border-[#202830] bg-[#0B0F12] p-2 font-mono-telemetry text-[11px]">
                           <div>
                             <div className="text-[9px] text-slate-500">ADC RAW</div>
                             <div className="font-bold text-slate-100">{cell.adcRaw}</div>
@@ -2646,9 +2646,9 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                             <div
                               className={`font-bold ${
                                 cell.phantomIceHazard
-                                  ? 'text-[#EF4444]'
+                                  ? 'text-[#DC3C3C]'
                                   : cell.decodedTempC !== null
-                                    ? 'text-[#06B6D4]'
+                                    ? 'text-[#38D2E8]'
                                     : 'text-slate-400'
                               }`}
                             >
@@ -2660,10 +2660,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                             <div
                               className={`font-bold ${
                                 cell.phantomIceHazard
-                                  ? 'text-[#EF4444]'
+                                  ? 'text-[#DC3C3C]'
                                   : cell.iceTelltaleActive
-                                    ? 'text-[#06B6D4]'
-                                    : 'text-[#10B981]'
+                                    ? 'text-[#38D2E8]'
+                                    : 'text-[#34B87A]'
                               }`}
                             >
                               {cell.phantomIceHazard
@@ -2683,7 +2683,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               </div>
 
               {/* Ambient Temperature Slider & Open-Circuit Firmware Guard */}
-              <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#1F2937] bg-[#0B0F17] p-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 rounded-[3px] border border-[#202830] bg-[#0B0F12] p-3.5 sm:grid-cols-2">
                 <div>
                   <div className="flex items-center justify-between text-xs">
                     <label htmlFor="c4-amb" className="text-slate-300">
@@ -2701,7 +2701,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     step={1}
                     value={ambientTempC}
                     onChange={(e) => setAmbientTempC(Number(e.target.value))}
-                    className="mt-2 h-1.5 w-full cursor-pointer accent-[#06B6D4]"
+                    className="mt-2 h-1.5 w-full cursor-pointer accent-[#38D2E8]"
                   />
                   <div className="mt-1 flex justify-between font-mono-telemetry text-[10px] text-slate-500">
                     <span>-20°C (Ice)</span>
@@ -2711,7 +2711,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-lg border border-[#1F2937] bg-[#111827] p-2.5">
+                <div className="flex flex-col justify-between rounded-lg border border-[#202830] bg-[#11161A] p-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-slate-200">
                       Defensive Open-Circuit Guard
@@ -2721,7 +2721,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="checkbox"
                       checked={ntcOpenGuardEnabled}
                       onChange={(e) => setNtcOpenGuardEnabled(e.target.checked)}
-                      className="h-4 w-4 cursor-pointer accent-[#10B981]"
+                      className="h-4 w-4 cursor-pointer accent-[#34B87A]"
                     />
                   </div>
                   <p className="mt-1 font-mono-telemetry text-[10px] text-slate-400">
@@ -2733,7 +2733,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             </div>
 
             {/* Right Column: Steinhart-Hart NTC Curve & Cluster Telltale Preview */}
-            <div className="flex flex-col rounded-xl border border-[#1F2937] bg-[#0B0F17] p-4 xl:col-span-5">
+            <div className="flex flex-col rounded-[3px] border border-[#202830] bg-[#0B0F12] p-4 xl:col-span-5">
               <div className="mb-2 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
@@ -2751,7 +2751,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     data={case4Math.ntcCurveData}
                     margin={{ top: 14, right: 20, left: 0, bottom: 14 }}
                   >
-                    <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
+                    <CartesianGrid stroke="#202830" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="adcRaw"
                       type="number"
@@ -2776,8 +2776,8 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#111827',
-                        borderColor: '#374151',
+                        backgroundColor: '#11161A',
+                        borderColor: '#2E3A44',
                         borderRadius: '0.5rem',
                         fontSize: '12px',
                       }}
@@ -2789,7 +2789,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                     <ReferenceArea
                       y1={-45}
                       y2={4}
-                      fill="#06B6D4"
+                      fill="#38D2E8"
                       fillOpacity={0.12}
                       label={{
                         value: 'Ice Warning Zone (<= 4°C)',
@@ -2804,7 +2804,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       x={case4Math.premiumRefCell.adcRaw}
                       y={decodeNtcLutTempC(case4Math.premiumRefCell.adcRaw)}
                       r={5}
-                      fill="#10B981"
+                      fill="#34B87A"
                       stroke="#ECFDF5"
                       strokeWidth={2}
                       label={{
@@ -2820,7 +2820,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       x={4095}
                       y={-40}
                       r={6}
-                      fill="#EF4444"
+                      fill="#DC3C3C"
                       stroke="#FEE2E2"
                       strokeWidth={2}
                       label={{
@@ -2835,7 +2835,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       type="monotone"
                       dataKey="decodedTempC"
                       name="NTC LUT Temp (°C)"
-                      stroke="#06B6D4"
+                      stroke="#38D2E8"
                       strokeWidth={2.5}
                       dot={false}
                       isAnimationActive={false}
@@ -2845,7 +2845,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               </div>
 
               {/* Simulated Instrument Cluster HUD Card */}
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-[#1F2937] bg-[#111827] px-4 py-3">
+              <div className="mt-3 flex items-center justify-between rounded-[3px] border border-[#202830] bg-[#11161A] px-4 py-3">
                 <div>
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     E-Cockpit Cluster Readout ({selectedHwVariant} / {selectedFwCoding})
@@ -2859,10 +2859,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                 <div
                   className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-mono-telemetry text-xs font-bold ${
                     case4Math.activeCell.phantomIceHazard
-                      ? 'border-[#EF4444] bg-[#EF4444]/20 text-[#FCA5A5]'
+                      ? 'border-[#DC3C3C] bg-[#DC3C3C]/20 text-[#FCA5A5]'
                       : case4Math.activeCell.iceTelltaleActive
-                        ? 'border-[#06B6D4] bg-[#06B6D4]/20 text-cyan-200'
-                        : 'border-[#1F2937] bg-[#0B0F17] text-slate-500'
+                        ? 'border-[#38D2E8] bg-[#38D2E8]/20 text-cyan-200'
+                        : 'border-[#202830] bg-[#0B0F12] text-slate-500'
                   }`}
                 >
                   <Snowflake className="h-4 w-4" />
@@ -2884,15 +2884,15 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           5. 1-CLICK ISO 26262 HSI SPEC EXPORT
          ===================================================================== */}
       {showSpec && (
-        <section className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F2937] pb-3.5">
+        <section className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#202830] pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Cpu className="h-4 w-4 text-[#10B981]" />
+                <Cpu className="h-4 w-4 text-[#34B87A]" />
                 <h3 className="text-sm font-semibold text-slate-100 sm:text-base">
                   5. ISO 26262 Hardware-Software Interface (HSI) Specification Matrix
                 </h3>
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#10B981]">
+                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#34B87A]">
                   ISO 26262-4 Cl. 7 &amp; Part 6 Annex B
                 </span>
               </div>
@@ -2909,7 +2909,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-[#06B6D4] px-3.5 py-2 text-xs font-semibold text-slate-950 shadow transition hover:brightness-110"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-[#38D2E8] px-3.5 py-2 text-xs font-semibold text-slate-950 shadow transition hover:brightness-110"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download HSI Spec (JSON)
@@ -2917,7 +2917,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-[#10B981] transition hover:bg-emerald-500/25"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-[#34B87A] transition hover:bg-emerald-500/25"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 Download HSI Spec (CSV)
@@ -2926,7 +2926,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
           </div>
 
           {lastExportBanner && (
-            <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono-telemetry text-xs text-[#10B981]">
+            <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono-telemetry text-xs text-[#34B87A]">
               <span>✓ {lastExportBanner}</span>
               <button
                 type="button"
@@ -2938,10 +2938,10 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
             </div>
           )}
 
-          <div className="mt-4 overflow-x-auto rounded-xl border border-[#1F2937] bg-[#0B0F17]">
+          <div className="mt-4 overflow-x-auto rounded-[3px] border border-[#202830] bg-[#0B0F12]">
             <table className="w-full min-w-[980px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#1F2937] bg-[#111827] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-[#202830] bg-[#11161A] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   <th className="px-3 py-2.5">Channel &amp; Signal</th>
                   <th className="px-3 py-2.5">ECU &amp; Pinout</th>
                   <th className="px-3 py-2.5">ASIL</th>
@@ -2952,14 +2952,14 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                   <th className="px-3 py-2.5 text-right">Verdict</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1F2937]">
+              <tbody className="divide-y divide-[#202830]">
                 {hsiSpecRows.map((row) => (
                   <tr
                     key={row.channelId}
-                    className="transition hover:bg-[#111827]/70"
+                    className="transition hover:bg-[#11161A]/70"
                   >
                     <td className="px-3 py-3 align-top">
-                      <div className="font-mono-telemetry font-bold text-[#06B6D4]">
+                      <div className="font-mono-telemetry font-bold text-[#38D2E8]">
                         {row.channelId}
                       </div>
                       <div className="font-mono-telemetry text-[11px] font-semibold text-slate-200">
@@ -2973,7 +2973,7 @@ export const HSISentinelLab: React.FC<HSISentinelLabProps> = ({ profile }) => {
                       </div>
                     </td>
                     <td className="px-3 py-3 align-top">
-                      <span className="rounded border border-slate-700 bg-[#111827] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-200">
+                      <span className="rounded border border-slate-700 bg-[#11161A] px-2 py-0.5 font-mono-telemetry text-[11px] text-slate-200">
                         {row.asil}
                       </span>
                     </td>

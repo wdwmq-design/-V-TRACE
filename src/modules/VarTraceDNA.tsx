@@ -265,49 +265,49 @@ const handleStyle: React.CSSProperties = { background: '#475569', border: 'none'
 
 const CrNode: React.FC<NodeProps<Node<CrData>>> = ({ data }) => (
   <div
-    className={`w-[270px] rounded-lg border px-3 py-2 transition ${
+    className={`w-[270px] rounded-[2px] border px-3 py-2 transition ${
       data.selected
-        ? 'border-[#06B6D4] bg-cyan-500/10 shadow-[0_0_18px_rgba(6,182,212,0.45)]'
-        : 'border-[#1F2937] bg-[#0B0F17] opacity-50'
+        ? 'border-[#38D2E8] bg-[#12262F] shadow-[0_0_16px_rgba(56,210,232,0.35)]'
+        : 'border-[#202830] bg-[#0B0F12] opacity-50'
     }`}
   >
-    <div className="font-mono-telemetry text-[11px] font-semibold text-[#06B6D4]">{data.cr.id}</div>
-    <div className="text-[11px] leading-tight text-slate-300">{data.cr.summary}</div>
+    <div className="font-mono-telemetry text-[11px] font-semibold text-[#38D2E8]">{data.cr.id}</div>
+    <div className="text-[11px] leading-tight text-[#CBD6DF]">{data.cr.summary}</div>
     <Handle type="source" position={Position.Right} style={handleStyle} />
   </div>
 );
 
 const ModuleNode: React.FC<NodeProps<Node<ModuleData>>> = ({ data }) => (
   <div
-    className={`w-[250px] rounded-lg border px-3 py-2 transition ${
+    className={`w-[250px] rounded-[2px] border px-3 py-2 transition ${
       data.state === 'hot'
-        ? 'border-[#F59E0B] bg-amber-500/10 shadow-[0_0_16px_rgba(245,158,11,0.5)]'
-        : 'border-[#1F2937] bg-[#111827]'
+        ? 'border-[#E8A233] bg-[#362814] shadow-[0_0_16px_rgba(232,162,51,0.45)]'
+        : 'border-[#202830] bg-[#11161A]'
     } ${data.state === 'dim' ? 'opacity-30' : ''}`}
   >
     <Handle type="target" position={Position.Left} style={handleStyle} />
     <div className="flex items-center justify-between gap-2">
-      <span className="font-mono-telemetry text-[10px] text-slate-400">{data.mod.id}</span>
-      <span className={`rounded border px-1 font-mono-telemetry text-[9px] ${ASIL_CLASS[data.mod.asil]}`}>
+      <span className="font-mono-telemetry text-[10px] text-[#83929E]">{data.mod.id}</span>
+      <span className={`rounded-[2px] border px-1 font-mono-telemetry text-[9px] ${ASIL_CLASS[data.mod.asil]}`}>
         {data.mod.asil}
       </span>
     </div>
-    <div className="text-[11px] leading-tight text-slate-200">{data.mod.name}</div>
+    <div className="text-[11px] leading-tight text-[#DCE4EA]">{data.mod.name}</div>
     <Handle type="source" position={Position.Right} style={handleStyle} />
   </div>
 );
 
 const SignalNode: React.FC<NodeProps<Node<SignalData>>> = ({ data }) => (
   <div
-    className={`w-[170px] rounded-md border px-2 py-1.5 transition ${
+    className={`w-[170px] rounded-[2px] border px-2 py-1.5 transition ${
       data.state === 'hot'
-        ? 'border-[#F59E0B] bg-amber-500/10 shadow-[0_0_14px_rgba(245,158,11,0.5)]'
-        : 'border-[#1F2937] bg-[#0B0F17]'
+        ? 'border-[#E8A233] bg-[#362814] shadow-[0_0_14px_rgba(232,162,51,0.45)]'
+        : 'border-[#202830] bg-[#0B0F12]'
     } ${data.state === 'dim' ? 'opacity-30' : ''}`}
   >
     <Handle type="target" position={Position.Left} style={handleStyle} />
-    <div className="font-mono-telemetry text-[11px] font-semibold text-[#06B6D4]">{data.sig.id}</div>
-    <div className="font-mono-telemetry text-[10px] text-slate-400">{data.sig.name}</div>
+    <div className="font-mono-telemetry text-[11px] font-semibold text-[#38D2E8]">{data.sig.id}</div>
+    <div className="font-mono-telemetry text-[10px] text-[#83929E]">{data.sig.name}</div>
     <Handle type="source" position={Position.Right} style={handleStyle} />
   </div>
 );
@@ -316,27 +316,27 @@ const VariantNode: React.FC<NodeProps<Node<VariantData>>> = ({ data }) => {
   const { variant, state } = data;
   const base =
     state === 'impacted'
-      ? 'border-[#EF4444] bg-red-500/10 shadow-[0_0_20px_rgba(239,68,68,0.55)]'
+      ? 'border-[#DC3C3C] bg-[#2C1215] shadow-[0_0_18px_rgba(220,60,60,0.48)]'
       : state === 'skipped'
-        ? 'border-[#1F2937] bg-[#0B0F17] opacity-35 grayscale'
-        : 'border-[#1F2937] bg-[#111827]';
+        ? 'border-[#202830] bg-[#0B0F12] opacity-35 grayscale'
+        : 'border-[#202830] bg-[#11161A]';
   return (
-    <div className={`w-[270px] rounded-lg border px-3 py-1.5 transition ${base}`}>
+    <div className={`w-[270px] rounded-[2px] border px-3 py-1.5 transition ${base}`}>
       <Handle type="target" position={Position.Left} style={handleStyle} />
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono-telemetry text-[11px] font-semibold text-slate-100">
+        <span className="font-mono-telemetry text-[11px] font-semibold text-[#E8F1F6]">
           {variant.id} · {variant.code}
         </span>
-        <span className="font-mono-telemetry text-[9px] text-slate-400">{variant.cls}</span>
+        <span className="font-mono-telemetry text-[9px] text-[#83929E]">{variant.cls}</span>
       </div>
-      <div className="text-[11px] leading-tight text-slate-300">{variant.name}</div>
+      <div className="text-[11px] leading-tight text-[#CBD6DF]">{variant.name}</div>
       {state === 'skipped' && (
-        <div className="mt-0.5 font-mono-telemetry text-[9px] font-semibold tracking-wide text-slate-400">
+        <div className="mt-0.5 font-mono-telemetry text-[9px] font-semibold tracking-wide text-[#83929E]">
           SKIPPED — MATHEMATICALLY UNREACHABLE
         </div>
       )}
       {state === 'impacted' && (
-        <div className="mt-0.5 font-mono-telemetry text-[9px] font-semibold tracking-wide text-[#EF4444]">
+        <div className="mt-0.5 font-mono-telemetry text-[9px] font-semibold tracking-wide text-[#F89A9A]">
           IMPACTED — DELTA REGRESSION SCHEDULED
         </div>
       )}
@@ -556,25 +556,25 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
   return (
     <div className="space-y-4">
       <style>{`
-        .vt-edge-amber .react-flow__edge-path { filter: drop-shadow(0 0 5px rgba(245,158,11,0.95)); }
-        .vt-edge-crimson .react-flow__edge-path { filter: drop-shadow(0 0 6px rgba(239,68,68,1)); }
-        .vt-flow .react-flow__controls-button { background:#111827; border-bottom:1px solid #1F2937; fill:#cbd5e1; }
-        .vt-flow .react-flow__controls-button:hover { background:#1F2937; }
-        .vt-flow .react-flow__attribution { background: rgba(11,15,23,0.7); color:#64748b; }
+        .vt-edge-amber .react-flow__edge-path { filter: drop-shadow(0 0 5px rgba(232,162,51,0.95)); }
+        .vt-edge-crimson .react-flow__edge-path { filter: drop-shadow(0 0 6px rgba(220,60,60,1)); }
+        .vt-flow .react-flow__controls-button { background:#11161A; border-bottom:1px solid #202830; fill:#cbd5e1; }
+        .vt-flow .react-flow__controls-button:hover { background:#1C242B; }
+        .vt-flow .react-flow__attribution { background: rgba(10,14,17,0.75); color:#64748b; }
         .vt-flow .react-flow__attribution a { color:#64748b; }
       `}</style>
 
       {/* Header + OEM CR simulator */}
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
+      <div className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <GitBranch className="h-4 w-4 text-[#06B6D4]" />
-          <h2 className="text-base font-semibold text-slate-100">3. VarTrace-XIL DNA</h2>
-          <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono-telemetry text-[11px] text-[#06B6D4]">
+          <GitBranch className="h-4 w-4 text-[#38D2E8]" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#E6EFF5]">3. VarTrace-XIL DNA</h2>
+          <span className="rounded-[2px] border border-[#38D2E8]/40 bg-[#12262F] px-2 py-0.5 font-mono-telemetry text-[10.5px] text-[#7CE7F7]">
             ISO/IEC 26550 · 150% Variant Delta Slicing · V1–V10
           </span>
         </div>
 
-        <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-[#7D8D9A]">
           OEM Change Request Simulator
         </div>
         <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-3" role="radiogroup" aria-label="OEM change request presets">
@@ -587,10 +587,10 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
                 role="radio"
                 aria-checked={active}
                 onClick={() => selectCr(cr.id)}
-                className={`rounded-lg border px-3 py-2 text-left text-xs leading-snug transition ${
+                className={`rounded-[2px] border px-3 py-2 text-left text-xs leading-snug transition ${
                   active
-                    ? 'border-[#06B6D4] bg-cyan-500/10 text-slate-100 shadow-[0_0_14px_rgba(6,182,212,0.25)]'
-                    : 'border-[#1F2937] bg-[#0B0F17] text-slate-400 hover:border-slate-500'
+                    ? 'border-[#38D2E8] bg-[#12262F] text-[#EFF7FB]'
+                    : 'border-[#202830] bg-[#0B0F12] text-[#8E9CA7] hover:border-[#364552]'
                 }`}
               >
                 {cr.label}
@@ -603,9 +603,9 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
           <button
             type="button"
             onClick={runSlice}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#F59E0B] bg-amber-500/15 px-4 py-2 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/25 hover:shadow-[0_0_16px_rgba(245,158,11,0.45)]"
+            className="inline-flex items-center gap-2 rounded-[2px] border border-[#E8A233] bg-[#362814] px-4 py-2 text-xs font-semibold text-[#F6D594] transition hover:bg-[#463419]"
           >
-            <Play className="h-4 w-4" />
+            <Play className="h-3.5 w-3.5" />
             Run Deterministic Delta Slice (&lt;200ms)
           </button>
           {result && (
@@ -630,21 +630,21 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
       </div>
 
       {/* Knowledge graph */}
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-3">
+      <div className="rounded-[3px] border border-[#202830] bg-[#11161A] p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="grid grid-cols-4 gap-6 font-mono-telemetry text-[10px] uppercase tracking-wider text-slate-400">
+          <div className="grid w-full flex-1 grid-cols-4 gap-3 font-mono-telemetry text-[10px] uppercase tracking-wider text-[#83929E] sm:max-w-[75%]">
             <span>[OEM CR]</span>
             <span>[150% Feature Modules]</span>
             <span>[CAN Signals / DBC]</span>
             <span>[Variants V1–V10]</span>
           </div>
-          <div className="flex items-center gap-3 font-mono-telemetry text-[10px] text-slate-400">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#F59E0B] shadow-[0_0_6px_#F59E0B]" /> propagation</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#EF4444] shadow-[0_0_6px_#EF4444]" /> impacted variant</span>
+          <div className="flex items-center gap-3 font-mono-telemetry text-[10px] text-[#83929E]">
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#E8A233] shadow-[0_0_6px_#E8A233]" /> propagation</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#DC3C3C] shadow-[0_0_6px_#DC3C3C]" /> impacted variant</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-slate-600" /> skipped</span>
           </div>
         </div>
-        <div className="vt-flow h-[680px] w-full overflow-hidden rounded-lg border border-[#1F2937] bg-[#0B0F17]">
+        <div className="vt-flow h-[620px] w-full overflow-hidden rounded-[2px] border border-[#202830] bg-[#06090C]">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -657,14 +657,14 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
             minZoom={0.3}
             maxZoom={1.5}
           >
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#1F2937" />
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#1E272F" />
             <Controls showInteractive={false} />
           </ReactFlow>
         </div>
       </div>
 
       {/* Safety lock & KPI panel */}
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
+      <div className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[#10B981]" />
           <h3 className="text-sm font-semibold text-slate-100">Safety Lock &amp; Audit Proof</h3>
@@ -725,7 +725,7 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
       </div>
 
       {/* Audit justification table */}
-      <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4">
+      <div className="rounded-[3px] border border-[#202830] bg-[#11161A] p-4">
         <div className="flex flex-wrap items-center gap-2">
           <FileCheck2 className="h-4 w-4 text-[#06B6D4]" />
           <h3 className="text-sm font-semibold text-slate-100">Audit Justification Table</h3>
@@ -748,9 +748,9 @@ export const VarTraceDNA: React.FC<VarTraceDNAProps> = () => {
               <span className="font-mono-telemetry">CR → Module → CAN Signal → Variant</span> exists (module presence
               condition false and/or signal ∉ variant DBC). No variant was excluded by sampling or ML heuristics.
             </p>
-            <div className="mt-3 overflow-x-auto rounded-lg border border-[#1F2937]">
+            <div className="mt-3 overflow-x-auto rounded-[2px] border border-[#202830]">
               <table className="w-full min-w-[860px] border-collapse text-left text-xs">
-                <thead className="bg-[#0B0F17] text-[10px] uppercase tracking-wider text-slate-400">
+                <thead className="bg-[#0B0F12] text-[10px] uppercase tracking-wider text-[#83929E]">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Variant</th>
                     <th className="px-3 py-2 font-semibold">Class</th>
