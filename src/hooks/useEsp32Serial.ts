@@ -73,6 +73,7 @@ export interface HilStatusContextValue {
   esp32: Esp32SerialState;
   simMode: boolean;
   setSimMode: React.Dispatch<React.SetStateAction<boolean>>;
+  sidebarSlot: HTMLDivElement | null;
 }
 
 export const HilStatusContext = createContext<HilStatusContextValue | null>(null);
@@ -95,27 +96,46 @@ const toFiniteNumber = (val: unknown): number | undefined => {
 
 const toOptionalBoolean = (val: unknown): boolean | null => {
   if (typeof val === 'boolean') return val;
-  if (val === 1 || val === '1' || val === 'true') return true;
-  if (val === 0 || val === '0' || val === 'false') return false;
+  if (val === 1 || val === '1') return true;
+  if (val === 0 || val === '0') return false;
+  if (typeof val === 'string') {
+    const lower = val.trim().toLowerCase();
+    if (lower === 'true' || lower === 'ok' || lower === 'ready') return true;
+    if (lower === 'false' || lower === 'err' || lower === 'error' || lower === 'fail') {
+      return false;
+    }
+  }
   return null;
 };
 
 const TELEMETRY_MARKER_KEYS = [
-  'pitch',
-  'roll',
-  'vib',
   'ax',
   'ay',
   'az',
+  'pitch',
+  'roll',
+  'vib',
   'vbat',
   'imu',
   'imuOk',
   'mpu',
 ] as const;
 
+const tryParseJsonObject = (slice: string): Record<string, unknown> | null => {
+  try {
+    const obj: unknown = JSON.parse(slice);
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      return obj as Record<string, unknown>;
+    }
+  } catch {
+    // Ignore malformed fragments or boot log text
+  }
+  return null;
+};
+
 /**
  * Extracts and validates an ESP32 JSON telemetry packet from a complete serial line.
- * Non-JSON boot logs (e.g. `ets Jul 29 2019...`, `rst:0x1...`) return `null` cleanly.
+ * Non-JSON boot logs (e.g. `ets Jul 29 2019...`, `rst:0x1...`) return `null` silently.
  */
 const parseEsp32TelemetryLine = (
   rawLine: string,
@@ -132,19 +152,22 @@ const parseEsp32TelemetryLine = (
     return null;
   }
 
-  const candidate = trimmed.slice(firstBrace, lastBrace + 1);
-  let obj: unknown;
-  try {
-    obj = JSON.parse(candidate);
-  } catch {
+  let candidate = trimmed.slice(firstBrace, lastBrace + 1);
+  let record = tryParseJsonObject(candidate);
+
+  // Fallback if a reset/boot prefix contained an earlier '{' before the valid JSON object
+  if (!record) {
+    const innerBrace = trimmed.lastIndexOf('{', lastBrace);
+    if (innerBrace > firstBrace) {
+      candidate = trimmed.slice(innerBrace, lastBrace + 1);
+      record = tryParseJsonObject(candidate);
+    }
+  }
+
+  if (!record) {
     return null;
   }
 
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return null;
-  }
-
-  const record = obj as Record<string, unknown>;
   const hasTelemetryField = TELEMETRY_MARKER_KEYS.some((k) => k in record);
   if (!hasTelemetryField) {
     return null;
@@ -165,6 +188,7 @@ const parseEsp32TelemetryLine = (
   const explicitImu =
     toOptionalBoolean(record.imu) ??
     toOptionalBoolean(record.imuOk) ??
+    toOptionalBoolean(record.imu_ok) ??
     toOptionalBoolean(record.mpu);
 
   // Derive missing orientation or acceleration components if firmware sends a subset
@@ -185,20 +209,36 @@ const parseEsp32TelemetryLine = (
     az = Number((Math.cos(rRad) * Math.cos(pRad)).toFixed(3));
   }
 
-  const pitch =
+  const accelMag = Math.hypot(ax, ay, az);
+  // Detect floating/unplugged I2C bus even on legacy sketches without an explicit `imu` key
+  // (where rawX=rawY=rawZ=-1 rounds to ax=ay=az=0.000 while atan2(-1,-1) yields roll=-135°)
+  const hasRawAccelTriplet =
+    rawAx !== undefined && rawAy !== undefined && rawAz !== undefined;
+  const allZeroAccel = hasRawAccelTriplet
+    ? accelMag < 0.03
+    : ax === 0 && ay === 0 && az === 0 && (rawPitch ?? 0) === 0 && (rawRoll ?? 0) === 0;
+
+  let pitch =
     rawPitch ??
     Number(((Math.atan2(-ax, Math.hypot(ay, az)) * 180) / Math.PI).toFixed(2));
-  const roll =
+  let roll =
     rawRoll ?? Number(((Math.atan2(ay, az) * 180) / Math.PI).toFixed(2));
 
-  const accelMag = Math.hypot(ax, ay, az);
   const computedVib = Math.abs(accelMag - prevMagRef.current);
   prevMagRef.current = accelMag;
 
-  const vib = rawVib ?? Number(computedVib.toFixed(3));
+  let vib = rawVib ?? Number(computedVib.toFixed(3));
   const vbat = rawVbat ?? fallbackVbat;
-  const allZeroAccel =
-    ax === 0 && ay === 0 && az === 0 && pitch === 0 && roll === 0;
+
+  // When IMU reports fault or zero-gravity I2C float, suppress bogus atan2(-1,-1)=-135° artifacts
+  if (explicitImu === false || (explicitImu === null && allZeroAccel)) {
+    ax = 0;
+    ay = 0;
+    az = 0;
+    pitch = 0;
+    roll = 0;
+    vib = 0;
+  }
 
   return {
     cleanJson: candidate,
@@ -338,21 +378,21 @@ export function useEsp32Serial({
       const closedPipe = readableClosedRef.current;
       readableClosedRef.current = null;
       if (closedPipe) {
+        await closedPipe.catch(() => {});
+      }
+
+      if (activeReader) {
         try {
-          await closedPipe;
+          activeReader.releaseLock();
         } catch {
-          // Expected rejection when reader.cancel() aborts pipeTo
+          // Already unlocked
         }
       }
 
       const loopPromise = readLoopPromiseRef.current;
       readLoopPromiseRef.current = null;
       if (loopPromise) {
-        try {
-          await loopPromise;
-        } catch {
-          // Ignore loop exit error
-        }
+        await loopPromise.catch(() => {});
       }
 
       const activePort = portRef.current;
@@ -386,7 +426,7 @@ export function useEsp32Serial({
             textDecoder.writable as WritableStream<Uint8Array>,
           );
           // Prevent unhandled promise rejection when reader.cancel() aborts pipeTo
-          readableStreamClosed.catch(() => undefined);
+          readableStreamClosed.catch(() => {});
           readableClosedRef.current = readableStreamClosed;
 
           const reader = textDecoder.readable.getReader();
@@ -417,11 +457,14 @@ export function useEsp32Serial({
                   prevMagRef,
                 );
                 if (!result) {
-                  // Gracefully ignore non-JSON ESP32 boot/log lines
+                  // Silently ignore non-JSON ESP32 boot/ROM lines
                   continue;
                 }
 
                 const now = performance.now();
+                const wasStale =
+                  lastPacketAtRef.current === 0 ||
+                  now - lastPacketAtRef.current >= 2000;
                 packetCountRef.current += 1;
                 lastPacketAtRef.current = now;
                 packetTimestampsRef.current.push(now);
@@ -433,7 +476,7 @@ export function useEsp32Serial({
                   imuStatusRef.current = result.parsed.explicitImu;
                 } else if (result.parsed.allZeroAccel) {
                   zeroStreakRef.current += 1;
-                  if (zeroStreakRef.current >= 4) {
+                  if (zeroStreakRef.current >= 3) {
                     imuStatusRef.current = false;
                   }
                 } else {
@@ -442,8 +485,9 @@ export function useEsp32Serial({
                 }
 
                 dirtyRef.current = true;
-                // Immediately flush the very first packet so UI reacts in <50ms
-                if (packetCountRef.current === 1) {
+                // Immediately flush & disable Simulated Mode as soon as valid packets stream
+                if (packetCountRef.current === 1 || wasStale) {
+                  onConnectedRef.current?.();
                   flushUiState();
                 }
               }
@@ -476,11 +520,7 @@ export function useEsp32Serial({
             if (readerRef.current === reader) {
               readerRef.current = null;
             }
-            try {
-              await readableStreamClosed;
-            } catch {
-              // Ignore stream abort
-            }
+            await readableStreamClosed.catch(() => {});
             if (readableClosedRef.current === readableStreamClosed) {
               readableClosedRef.current = null;
             }
@@ -629,10 +669,8 @@ export function useEsp32Serial({
     if (!serial) return;
 
     const handleUsbDisconnect = (event: Event) => {
-      if (portRef.current && event.target && event.target !== portRef.current) {
-        return;
-      }
-      if (!portRef.current && status !== 'connected') {
+      if (!portRef.current) return;
+      if (event.target && event.target !== portRef.current && event.target !== serial) {
         return;
       }
       void closeActivePort().then(() => {
@@ -641,7 +679,7 @@ export function useEsp32Serial({
         setIsReceiving(false);
         setHz(0);
         setImuStatus(null);
-        setStatusMessage('ESP32 USB cable unplugged — HIL disconnected.');
+        setStatusMessage('ESP32 USB cable unplugged — COM port released cleanly.');
       });
     };
 
@@ -649,7 +687,7 @@ export function useEsp32Serial({
     return () => {
       serial.removeEventListener('disconnect', handleUsbDisconnect);
     };
-  }, [closeActivePort, status]);
+  }, [closeActivePort]);
 
   // Ensure port is cleanly closed if root unmounts
   useEffect(() => {

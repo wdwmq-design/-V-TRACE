@@ -1,11 +1,14 @@
 import React, {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Area,
   AreaChart,
@@ -31,7 +34,6 @@ import {
   ExternalLink,
   Eye,
   Filter,
-  Flame,
   Folder,
   FolderOpen,
   Fuel,
@@ -54,7 +56,6 @@ import {
   TriangleExclamationPoint,
   Unplug,
   Usb,
-  X,
   Zap,
   ZoomIn,
 } from 'lucide-react';
@@ -68,6 +69,7 @@ import {
   type WorkbenchTabId,
 } from '../data/accoladeData';
 import {
+  useEsp32Serial,
   useHilStatus,
   type Esp32SerialState,
 } from '../hooks/useEsp32Serial';
@@ -217,6 +219,8 @@ interface LoopSample {
   i: number;
   vib: number;
   imu: number;
+  pitch: number;
+  roll: number;
   vbat: number;
 }
 
@@ -896,49 +900,49 @@ const driveTrain = (vehicle: VehicleKind, speed: number): { rpm: number; gear: s
 };
 
 /* ========================================================================== */
-/*  Web Serial fallback (when esp32 prop/context is not provided)             */
+/*  Vehicle CAD / Thermal Preloader (Instant Zero-Flash Switching)            */
 /* ========================================================================== */
 
-interface WebSerialPort {
-  open(options: { baudRate: number }): Promise<void>;
-  close(): Promise<void>;
-  readonly readable: ReadableStream<Uint8Array> | null;
-}
-interface WebSerial {
-  requestPort(options?: { filters?: { usbVendorId?: number }[] }): Promise<WebSerialPort>;
-}
-const getWebSerial = (): WebSerial | undefined =>
-  typeof navigator === 'undefined'
-    ? undefined
-    : (navigator as Navigator & { serial?: WebSerial }).serial;
+type AssetStatus = 'ok' | 'missing';
 
-const PACKET_KEYS = ['ax', 'ay', 'az', 'pitch', 'roll', 'vib', 'vbat'] as const;
+const PRELOAD_ASSET_URLS = [
+  '/assets/tata-car-cad.png',
+  '/assets/tata-car-thermal.png',
+  '/assets/tractor-cad.png',
+  '/assets/tractor-thermal.png',
+] as const;
 
-const parsePacket = (line: string): TelemetryPacket | null => {
-  if (!line.startsWith('{')) return null;
-  try {
-    const o = JSON.parse(line) as Record<string, unknown>;
-    for (const k of PACKET_KEYS) {
-      const v = o[k];
-      if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+const PRELOADED_STATUS_CACHE: Record<string, AssetStatus> = {};
+const PRELOADED_IMAGE_CACHE: HTMLImageElement[] = [];
+
+function preloadVehicleAssets(onUpdate: (src: string, status: AssetStatus) => void): void {
+  if (typeof window === 'undefined') return;
+  for (const src of PRELOAD_ASSET_URLS) {
+    if (PRELOADED_STATUS_CACHE[src]) {
+      onUpdate(src, PRELOADED_STATUS_CACHE[src]);
+      continue;
     }
-    return {
-      ax: o.ax as number,
-      ay: o.ay as number,
-      az: o.az as number,
-      pitch: o.pitch as number,
-      roll: o.roll as number,
-      vib: o.vib as number,
-      vbat: o.vbat as number,
-      ts: typeof o.ts === 'number' ? o.ts : Date.now(),
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      PRELOADED_STATUS_CACHE[src] = 'ok';
+      onUpdate(src, 'ok');
     };
-  } catch {
-    return null;
+    img.onerror = () => {
+      PRELOADED_STATUS_CACHE[src] = 'missing';
+      onUpdate(src, 'missing');
+    };
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) {
+      PRELOADED_STATUS_CACHE[src] = 'ok';
+      onUpdate(src, 'ok');
+    }
+    PRELOADED_IMAGE_CACHE.push(img);
   }
-};
+}
 
 /* ========================================================================== */
-/*  Live ESP32 + Sim Fusion Hook (supports shared useEsp32Serial + hwAlert)   */
+/*  Isolated 20 Hz Live ESP32 + Sim Fusion Hook & Context                     */
 /* ========================================================================== */
 
 function useLiveHilLoop(params: {
@@ -953,6 +957,7 @@ function useLiveHilLoop(params: {
   controlledSimMode?: boolean;
   onControlledSimModeChange?: React.Dispatch<React.SetStateAction<boolean>>;
   onHwAlertChange: (active: boolean) => void;
+  onImuHotspotChange: (active: boolean) => void;
 }) {
   const {
     vehicle,
@@ -962,16 +967,22 @@ function useLiveHilLoop(params: {
     crankOn,
     hilStatus,
     seed,
-    esp32,
+    esp32: externalEsp32,
     controlledSimMode,
     onControlledSimModeChange,
     onHwAlertChange,
+    onImuHotspotChange,
   } = params;
   const [localSimMode, setLocalSimMode] = useState(true);
   const simMode = controlledSimMode ?? localSimMode;
   const setSimMode = onControlledSimModeChange ?? setLocalSimMode;
-  const [localSerialStatus, setLocalSerialStatus] = useState<SerialStatus>('idle');
-  const [localSerialMsg, setLocalSerialMsg] = useState<string | null>(null);
+
+  const fallbackEsp32 = useEsp32Serial({
+    nominalV,
+    onConnected: () => setSimMode(false),
+  });
+  const esp32 = externalEsp32 ?? fallbackEsp32;
+
   const [loop, setLoop] = useState<LoopState>(() => {
     const initHistory: LoopSample[] = Array.from({ length: 64 }, (_, i) => ({
       i: i - 64,
@@ -983,6 +994,8 @@ function useLiveHilLoop(params: {
           Math.sin(i * 0.42) * 0.22
         ).toFixed(4),
       ),
+      pitch: Number((Math.sin(i * 0.35) * 1.6).toFixed(2)),
+      roll: Number((Math.cos(i * 0.45) * 1.4).toFixed(2)),
       vbat: nominalV,
     }));
     return {
@@ -1007,24 +1020,17 @@ function useLiveHilLoop(params: {
     };
   });
 
-  const serialSupported =
-    esp32?.supported ?? (typeof navigator !== 'undefined' && 'serial' in navigator);
-  const serialStatus: SerialStatus = esp32
-    ? esp32.status === 'disconnected'
-      ? 'idle'
-      : esp32.status
-    : localSerialStatus;
-  const serialMsg = esp32 ? esp32.statusMessage : localSerialMsg;
+  const serialSupported = esp32.supported;
+  const serialStatus: SerialStatus =
+    esp32.status === 'disconnected' ? 'idle' : esp32.status;
+  const serialMsg = esp32.statusMessage;
 
-  const portRef = useRef<WebSerialPort | null>(null);
-  const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
-  const keepReadingRef = useRef(false);
-  const latestRef = useRef<{ pkt: TelemetryPacket; at: number } | null>(null);
-  const statsRef = useRef({ frames: 0, bad: 0, windowFrames: 0, windowStart: 0, hz: 0 });
   const simRef = useRef({ t: 0, speed: 0, spike: 0, axBias: 0, vehicle: vehicle as VehicleKind });
   const alertHoldUntilRef = useRef(0);
   const prevAlertRef = useRef(false);
+  const prevImuHotspotRef = useRef(false);
   const onHwAlertRef = useRef(onHwAlertChange);
+  const onImuHotspotRef = useRef(onImuHotspotChange);
   const inputsRef = useRef({
     vehicle,
     nominalV,
@@ -1038,6 +1044,7 @@ function useLiveHilLoop(params: {
 
   useEffect(() => {
     onHwAlertRef.current = onHwAlertChange;
+    onImuHotspotRef.current = onImuHotspotChange;
     inputsRef.current = {
       vehicle,
       nominalV,
@@ -1050,135 +1057,32 @@ function useLiveHilLoop(params: {
     };
   });
 
-  const readLoop = useCallback(async (port: WebSerialPort) => {
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let errorCount = 0;
-    while (keepReadingRef.current && port.readable) {
-      const reader = port.readable.getReader();
-      readerRef.current = reader;
-      try {
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (!value) continue;
-          buffer += decoder.decode(value, { stream: true });
-          let nl = buffer.indexOf('\n');
-          while (nl >= 0) {
-            const line = buffer.slice(0, nl).trim();
-            buffer = buffer.slice(nl + 1);
-            if (line) {
-              const pkt = parsePacket(line);
-              if (pkt) {
-                latestRef.current = { pkt, at: performance.now() };
-                statsRef.current.frames += 1;
-                statsRef.current.windowFrames += 1;
-              } else {
-                statsRef.current.bad += 1;
-              }
-            }
-            nl = buffer.indexOf('\n');
-          }
-          if (buffer.length > 8192) buffer = '';
-        }
-      } catch (err) {
-        errorCount += 1;
-        if (keepReadingRef.current) {
-          setLocalSerialMsg(`Serial read error: ${(err as Error).message ?? String(err)}`);
-        }
-        if (errorCount > 3) break;
-      } finally {
-        reader.releaseLock();
-        readerRef.current = null;
-      }
+  // Automatically disable Simulated Hardware Mode the instant real ESP32 packets stream
+  useEffect(() => {
+    if (esp32.isLive && simMode) {
+      setSimMode(false);
     }
-    try {
-      await port.close();
-    } catch {
-      /* port already closed / unplugged */
-    }
-    portRef.current = null;
-    keepReadingRef.current = false;
-    setLocalSerialStatus((s) => (s === 'error' ? s : 'idle'));
-  }, []);
+  }, [esp32.isLive, simMode, setSimMode]);
 
   const connectSerial = useCallback(async () => {
-    if (esp32) {
-      const ok = await esp32.connect();
-      if (ok) setSimMode(false);
-      return;
-    }
-    const serial = getWebSerial();
-    if (!serial) {
-      setLocalSerialStatus('error');
-      setLocalSerialMsg('Web Serial API unavailable — use Chrome/Edge on localhost or HTTPS. Simulated mode stays active.');
-      return;
-    }
-    try {
-      setLocalSerialStatus('connecting');
-      setLocalSerialMsg(null);
-      const port = await serial.requestPort();
-      await port.open({ baudRate: 115200 });
-      portRef.current = port;
-      keepReadingRef.current = true;
-      statsRef.current = { frames: 0, bad: 0, windowFrames: 0, windowStart: performance.now(), hz: 0 };
-      latestRef.current = null;
-      setLocalSerialStatus('connected');
-      setLocalSerialMsg('Port open @ 115200 8N1 — waiting for newline-delimited JSON…');
-      void readLoop(port);
-    } catch (err) {
-      const e = err as DOMException;
-      if (e?.name === 'NotFoundError') {
-        setLocalSerialStatus('idle');
-        setLocalSerialMsg('No port selected.');
-      } else {
-        setLocalSerialStatus('error');
-        setLocalSerialMsg(`Could not open port: ${e?.message ?? String(err)}`);
-      }
-    }
-  }, [esp32, readLoop, setSimMode]);
+    const ok = await esp32.connect();
+    if (ok) setSimMode(false);
+  }, [esp32, setSimMode]);
 
   const disconnectSerial = useCallback(async () => {
-    if (esp32) {
-      await esp32.disconnect();
-      return;
-    }
-    keepReadingRef.current = false;
-    try {
-      await readerRef.current?.cancel();
-    } catch {
-      /* ignore */
-    }
-    setLocalSerialMsg('Serial port released.');
+    await esp32.disconnect();
   }, [esp32]);
 
-  useEffect(
-    () => () => {
-      keepReadingRef.current = false;
-      readerRef.current?.cancel().catch(() => undefined);
-    },
-    [],
-  );
-
+  // True 20 Hz (50 ms) hardware telemetry fusion loop isolated from static CAD/tree views
   useEffect(() => {
-    const DT = 0.1;
+    const DT = 0.05;
     const id = window.setInterval(() => {
       const inp = inputsRef.current;
       const sim = simRef.current;
       const now = performance.now();
-      const live = latestRef.current;
       const ext = inp.esp32;
-      const portOpen = ext ? ext.status === 'connected' : portRef.current !== null;
-      const serialFresh = ext
-        ? ext.isLive && ext.latestPacket !== null
-        : portOpen && live !== null && now - live.at < 1500;
-
-      const st = statsRef.current;
-      if (now - st.windowStart >= 1000) {
-        st.hz = (st.windowFrames * 1000) / (now - st.windowStart || 1);
-        st.windowFrames = 0;
-        st.windowStart = now;
-      }
+      const portOpen = ext.status === 'connected';
+      const serialFresh = ext.isLive && ext.latestPacket !== null;
 
       if (inp.hilStatus === 'FAULT_LOCKOUT') {
         setLoop((prev) => ({ ...prev, source: 'lockout' }));
@@ -1194,11 +1098,11 @@ function useLiveHilLoop(params: {
       let source: LoopSource;
       let raw: Omit<TelemetryPacket, 'ts'> | null = null;
 
-      if (serialFresh && (ext?.latestPacket || live)) {
+      if (serialFresh && ext.latestPacket) {
         source = 'serial';
-        raw = ext?.latestPacket ?? live!.pkt;
-        sim.axBias += (raw.ax - sim.axBias) * 0.02;
-        sim.speed = clamp((sim.speed + (raw.ax - sim.axBias) * 9.81 * DT * 3.6) * 0.995, 0, 250);
+        raw = ext.latestPacket;
+        sim.axBias += (raw.ax - sim.axBias) * 0.03;
+        sim.speed = clamp((sim.speed + (raw.ax - sim.axBias) * 9.81 * DT * 3.6) * 0.996, 0, 250);
       } else if (inp.simMode) {
         source = portOpen ? 'backup' : 'sim';
         sim.t += DT;
@@ -1208,10 +1112,10 @@ function useLiveHilLoop(params: {
           ? 62 + 30 * Math.sin(t / 11) + 9 * Math.sin(t / 3.7 + 1)
           : 14 + 5 * Math.sin(t / 9) + 2 * Math.sin(t / 2.3);
         const prevSpeed = sim.speed;
-        sim.speed += (target - sim.speed) * 0.09;
+        sim.speed += (target - sim.speed) * 0.05;
         const axG = (sim.speed - prevSpeed) / 3.6 / DT / 9.81 + (Math.random() - 0.5) * (suv ? 0.02 : 0.06);
-        if (Math.random() < (suv ? 0.02 : 0.05)) sim.spike = suv ? 0.12 + Math.random() * 0.08 : 0.25 + Math.random() * 0.2;
-        sim.spike *= 0.62;
+        if (Math.random() < (suv ? 0.01 : 0.025)) sim.spike = suv ? 0.12 + Math.random() * 0.08 : 0.25 + Math.random() * 0.2;
+        sim.spike *= 0.72;
         const vib = suv
           ? 0.018 + 0.012 * Math.abs(Math.sin(t * 1.9)) + Math.random() * 0.012 + sim.spike
           : 0.07 + 0.05 * Math.abs(Math.sin(t * 2.7)) + Math.random() * 0.05 + sim.spike;
@@ -1236,11 +1140,19 @@ function useLiveHilLoop(params: {
         source = portOpen ? 'stalled' : 'offline';
       }
 
-      const activeHz = ext ? ext.hz : st.hz;
-      const activeFrames = ext ? ext.packetsReceived : st.frames;
+      const activeHz = ext.hz;
+      const activeFrames = ext.packetsReceived;
 
       if (!raw) {
-        setLoop((prev) => ({ ...prev, source, hz: activeHz, frames: activeFrames, badFrames: st.bad }));
+        if (prevImuHotspotRef.current) {
+          prevImuHotspotRef.current = false;
+          onImuHotspotRef.current(false);
+        }
+        setLoop((prev) =>
+          prev.source === source && prev.hz === activeHz && prev.frames === activeFrames
+            ? prev
+            : { ...prev, source, hz: activeHz, frames: activeFrames, badFrames: 0 },
+        );
         return;
       }
 
@@ -1257,6 +1169,16 @@ function useLiveHilLoop(params: {
       if (alertActive !== prevAlertRef.current) {
         prevAlertRef.current = alertActive;
         onHwAlertRef.current(alertActive);
+      }
+
+      const imuHotspot =
+        source === 'serial' &&
+        (Math.abs(raw.pitch) >= TILT_HIGHLIGHT_DEG ||
+          Math.abs(raw.roll) >= TILT_HIGHLIGHT_DEG ||
+          raw.vib > SHAKE_ALERT_THRESHOLD);
+      if (imuHotspot !== prevImuHotspotRef.current) {
+        prevImuHotspotRef.current = imuHotspot;
+        onImuHotspotRef.current(imuHotspot);
       }
 
       let vbat = raw.vbat;
@@ -1278,21 +1200,37 @@ function useLiveHilLoop(params: {
         az: raw.az,
       };
       const vibSample = Number(raw.vib.toFixed(4));
-      const imuComposite = Number(
-        (
-          raw.ax * 4.5 +
-          Math.sin(sim.t * 11.5) * 0.45 +
-          Math.cos(sim.t * 21.0) * 0.26 +
-          (raw.roll / 14) * 0.3
-        ).toFixed(4),
-      );
+      const imuComposite =
+        source === 'serial'
+          ? Number(
+              clamp(
+                (raw.pitch / 30) * 0.65 + (raw.roll / 30) * 0.65 + raw.ax * 0.45,
+                -1.2,
+                1.2,
+              ).toFixed(4),
+            )
+          : Number(
+              (
+                raw.ax * 4.5 +
+                Math.sin(sim.t * 11.5) * 0.45 +
+                Math.cos(sim.t * 21.0) * 0.26 +
+                (raw.roll / 14) * 0.3
+              ).toFixed(4),
+            );
       setLoop((prev) => {
         const seq = prev.seq + 1;
         const history = prev.history.length >= 64 ? prev.history.slice(-63) : prev.history.slice();
-        history.push({ i: seq, vib: vibSample, imu: imuComposite, vbat: Number(vbat.toFixed(2)) });
-        return { frame, source, seq, history, hz: activeHz, frames: activeFrames, badFrames: st.bad };
+        history.push({
+          i: seq,
+          vib: vibSample,
+          imu: imuComposite,
+          pitch: Number(raw.pitch.toFixed(2)),
+          roll: Number(raw.roll.toFixed(2)),
+          vbat: Number(vbat.toFixed(2)),
+        });
+        return { frame, source, seq, history, hz: activeHz, frames: activeFrames, badFrames: 0 };
       });
-    }, 100);
+    }, 50);
     return () => window.clearInterval(id);
   }, []);
 
@@ -1308,6 +1246,220 @@ function useLiveHilLoop(params: {
     esp32,
   };
 }
+
+type LiveHilLoopValue = ReturnType<typeof useLiveHilLoop>;
+const LiveHilLoopContext = createContext<LiveHilLoopValue | null>(null);
+
+const useIsolatedHilLoop = (): LiveHilLoopValue => {
+  const ctx = useContext(LiveHilLoopContext);
+  if (!ctx) {
+    throw new Error('useIsolatedHilLoop must be used inside LiveHilTelemetryBoundary');
+  }
+  return ctx;
+};
+
+/**
+ * Isolates high-frequency 20 Hz telemetry updates inside a context provider so
+ * static CAD viewport, branch tree, and oracle panels never re-render per packet.
+ */
+const LiveHilTelemetryBoundary: React.FC<{
+  vehicle: VehicleKind;
+  nominalV: number;
+  rollLimit: number;
+  crankEpoch: number | null;
+  crankOn: boolean;
+  hilStatus: HilHardwareStatus;
+  seed: TelemetryPacket;
+  esp32?: Esp32SerialState;
+  controlledSimMode?: boolean;
+  onControlledSimModeChange?: React.Dispatch<React.SetStateAction<boolean>>;
+  onHwAlertChange: (active: boolean) => void;
+  onImuHotspotChange: (active: boolean) => void;
+  children: React.ReactNode;
+}> = ({
+  vehicle,
+  nominalV,
+  rollLimit,
+  crankEpoch,
+  crankOn,
+  hilStatus,
+  seed,
+  esp32,
+  controlledSimMode,
+  onControlledSimModeChange,
+  onHwAlertChange,
+  onImuHotspotChange,
+  children,
+}) => {
+  const hil = useLiveHilLoop({
+    vehicle,
+    nominalV,
+    rollLimit,
+    crankEpoch,
+    crankOn,
+    hilStatus,
+    seed,
+    esp32,
+    controlledSimMode,
+    onControlledSimModeChange,
+    onHwAlertChange,
+    onImuHotspotChange,
+  });
+
+  return <LiveHilLoopContext.Provider value={hil}>{children}</LiveHilLoopContext.Provider>;
+};
+
+/* ========================================================================== */
+/*  TOP TAB 1 BAR — 2-Mode Toggle + Connect Button + 1-Line Live Serial Rx    */
+/* ========================================================================== */
+
+const LiveSerialRxToolbar: React.FC<{
+  centerMode: CenterViewMode;
+  onCenterModeChange: (m: CenterViewMode) => void;
+}> = React.memo(({ centerMode, onCenterModeChange }) => {
+  const {
+    simMode,
+    setSimMode,
+    serialStatus,
+    serialMsg,
+    serialSupported,
+    connectSerial,
+    disconnectSerial,
+    esp32,
+  } = useIsolatedHilLoop();
+
+  const imuBadge =
+    serialStatus !== 'connected'
+      ? { label: 'IMU: STANDBY', cls: 'text-[#788895]' }
+      : esp32.imuStatus === false
+        ? { label: 'IMU: CHECK WIRING', cls: 'font-bold text-[#F87171]' }
+        : esp32.imuStatus === true
+          ? { label: 'IMU: OK', cls: 'font-bold text-[#4ADE80]' }
+          : { label: 'IMU: PROBING…', cls: 'text-[#F3C878]' };
+
+  const rawDisplay = esp32.lastRawJson
+    ? esp32.lastRawJson
+    : serialMsg
+      ? serialMsg
+      : serialSupported
+        ? 'Awaiting ESP32 JSON @ 115200 baud…'
+        : 'Web Serial requires Chrome/Edge';
+
+  return (
+    <div className="z-20 flex min-h-[38px] shrink-0 flex-wrap items-center gap-2 border-b border-[#1E262E] bg-[#0B1014] px-2.5 py-1">
+      {/* Clean 2-Mode Toggle at the top of Tab 1 */}
+      <div
+        className="inline-flex shrink-0 items-center rounded-[2px] border border-[#26323C] bg-[#070B0E] p-0.5"
+        role="tablist"
+        aria-label="Tab 1 Workspace Mode"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={centerMode === 'cad'}
+          onClick={() => onCenterModeChange('cad')}
+          className={`inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[11px] font-semibold transition ${
+            centerMode === 'cad'
+              ? 'bg-[#162933] text-[#8CECF9] shadow-[inset_0_-2px_0_#38D2E8]'
+              : 'text-[#8494A1] hover:text-[#E2ECF2]'
+          }`}
+        >
+          <Car className="h-3.5 w-3.5 text-[#38D2E8]" />
+          <span>CAD &amp; Software Twin</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={centerMode === 'cluster'}
+          onClick={() => onCenterModeChange('cluster')}
+          className={`inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-[11px] font-semibold transition ${
+            centerMode === 'cluster'
+              ? 'bg-[#162933] text-[#8CECF9] shadow-[inset_0_-2px_0_#38D2E8]'
+              : 'text-[#8494A1] hover:text-[#E2ECF2]'
+          }`}
+        >
+          <Gauge className="h-3.5 w-3.5 text-[#34C77B]" />
+          <span>Live ESP32 HIL &amp; Oracle</span>
+        </button>
+      </div>
+
+      {/* Connect / Disconnect ESP32 Button + Simulated Mode Switch */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        {serialStatus === 'connected' ? (
+          <button
+            type="button"
+            onClick={() => void disconnectSerial()}
+            className="inline-flex h-[26px] items-center gap-1.5 rounded-[2px] border border-[#DC3C3C]/60 bg-[#2C1215] px-2.5 text-[10.5px] font-semibold text-[#FCA5A5] transition hover:brightness-110"
+          >
+            <Unplug className="h-3 w-3" />
+            <span>Disconnect ESP32</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void connectSerial()}
+            disabled={serialStatus === 'connecting'}
+            title={
+              serialSupported
+                ? 'Connect physical ESP32 + MPU6050 over Web Serial (115200 baud)'
+                : 'Web Serial API requires Google Chrome or Microsoft Edge'
+            }
+            className="inline-flex h-[26px] items-center gap-1.5 rounded-[2px] border border-[#34B87A]/55 bg-[#152D22] px-2.5 text-[10.5px] font-semibold text-[#7CE5B2] transition hover:brightness-110 disabled:opacity-50"
+          >
+            <Usb className="h-3 w-3" />
+            <span>{serialStatus === 'connecting' ? 'Opening COM…' : 'Connect ESP32'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={simMode}
+          onClick={() => setSimMode((s) => !s)}
+          title="Toggle Simulated Hardware Mode (automatically disabled when real ESP32 streams)"
+          className={`inline-flex h-[26px] items-center gap-1.5 rounded-[2px] border px-2 text-[10.5px] font-medium transition ${
+            simMode
+              ? 'border-[#3B82F6]/55 bg-[#102038] text-[#93C5FD]'
+              : 'border-[#25303A] bg-[#0E1318] text-[#7D8D9A] hover:text-[#DCE4EA]'
+          }`}
+        >
+          <span
+            className={`relative h-2.5 w-4.5 rounded-full transition ${
+              simMode ? 'bg-[#3B82F6]' : 'bg-[#2C3741]'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-1.5 w-1.5 rounded-full bg-white transition-all ${
+                simMode ? 'left-2.5' : 'left-0.5'
+              }`}
+            />
+          </span>
+          <span>Sim HIL</span>
+        </button>
+      </div>
+
+      {/* Compact 1-Line "Live Serial Rx" Diagnostic Strip next to Connect button */}
+      <div
+        className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[2px] border border-[#1E2831] bg-[#070B0E] px-2.5 py-1 font-mono-telemetry text-[10px]"
+        title={rawDisplay}
+      >
+        <span className="shrink-0 font-semibold text-[#38D2E8]">Live Serial Rx:</span>
+        <span className="shrink-0 text-[#CBD6DF]">
+          Packets Rx <strong className="text-white">{esp32.packetsReceived}</strong>
+        </span>
+        <span className="shrink-0 text-[#2A3641]">|</span>
+        <span className="shrink-0 text-[#CBD6DF]">
+          <strong className="text-[#7BE5B1]">{esp32.hz.toFixed(0)}</strong> Hz
+        </span>
+        <span className="shrink-0 text-[#2A3641]">|</span>
+        <span className={`shrink-0 ${imuBadge.cls}`}>{imuBadge.label}</span>
+        <span className="shrink-0 text-[#2A3641]">|</span>
+        <span className="min-w-0 flex-1 truncate text-[#8BA0AE]">{rawDisplay}</span>
+      </div>
+    </div>
+  );
+});
 
 /* ========================================================================== */
 /*  LEFT DOCK — Vehicle Variants & Software Branch Hierarchy (Video Twin)     */
@@ -1329,7 +1481,7 @@ interface LeftStudioDockProps {
   onSelect: (key: FocusKey) => void;
 }
 
-const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
+const LeftStudioDock: React.FC<LeftStudioDockProps> = React.memo(({
   vehicle,
   onVehicleChange,
   vehicleProfile,
@@ -1395,13 +1547,13 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
     VEHICLE_PROFILES.find((p) => p.id === activeVariantId)?.label ?? vehicleProfile.label;
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-[#1F272E] bg-[#11161A] lg:h-full lg:w-[238px] lg:border-b-0 lg:border-r xl:w-[254px]">
-      {/* Section 1: Vehicle Variants (exact match to video top-left dock) */}
+    <div className="flex min-h-0 w-full flex-1 flex-col bg-[#11161A]">
+      {/* Section 1: Compact Vehicle Variants */}
       <div className="shrink-0 border-b border-[#1E262D]">
         <button
           type="button"
           onClick={() => setVariantsCollapsed((v) => !v)}
-          className="studio-dock-header flex h-[28px] w-full items-center justify-between px-2.5 text-[11px] font-medium"
+          className="studio-dock-header flex h-[25px] w-full items-center justify-between px-2.5 text-[11px] font-medium"
         >
           <span>Vehicle Variants</span>
           <Minus className="h-3 w-3 text-[#7E8D99]" />
@@ -1409,7 +1561,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
 
         {!variantsCollapsed && (
           <div className="space-y-1.5 p-2">
-            {/* Vehicle Variant Selector Dropdown (clean custom studio menu — zero native double arrow) */}
+            {/* Vehicle Variant Selector Dropdown */}
             <div className="flex items-center gap-1">
               <div ref={variantMenuRef} className="relative min-w-0 flex-1">
                 <button
@@ -1417,14 +1569,14 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                   aria-label="Vehicle Variant Selector"
                   aria-expanded={variantMenuOpen}
                   onClick={() => setVariantMenuOpen((v) => !v)}
-                  className="flex h-[26px] w-full items-center justify-between gap-1 rounded-[2px] border border-[#28323B] bg-[#0C1013] px-2 text-left text-[11px] font-medium text-[#D8E2EA] transition hover:border-[#3A4A57] focus:border-[#38D2E8]"
+                  className="flex h-[25px] w-full items-center justify-between gap-1 rounded-[2px] border border-[#28323B] bg-[#0C1013] px-2 text-left text-[11px] font-medium text-[#D8E2EA] transition hover:border-[#3A4A57] focus:border-[#38D2E8]"
                 >
                   <span className="truncate">{activeVariantLabel}</span>
                   <ChevronDown className="h-3 w-3 shrink-0 text-[#7D8C98]" />
                 </button>
 
                 {variantMenuOpen && (
-                  <div className="absolute left-0 right-0 top-[29px] z-50 rounded-[2px] border border-[#2A3640] bg-[#11161A] py-1 shadow-[0_12px_28px_rgba(0,0,0,0.8)]">
+                  <div className="absolute left-0 right-0 top-[28px] z-50 rounded-[2px] border border-[#2A3640] bg-[#11161A] py-1 shadow-[0_12px_28px_rgba(0,0,0,0.8)]">
                     {VEHICLE_PROFILES.map((p) => {
                       const active = p.id === activeVariantId;
                       return (
@@ -1449,7 +1601,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                 type="button"
                 onClick={() => onVehicleChange(vehicle === 'suv' ? 'tractor' : 'suv')}
                 title="Quick-toggle Tata SUV ↔ Agri Tractor CAD Twin"
-                className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[2px] border border-[#28323B] bg-[#0C1013] text-[#7D8C98] transition hover:border-[#38D2E8] hover:text-[#38D2E8]"
+                className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[2px] border border-[#28323B] bg-[#0C1013] text-[#7D8C98] transition hover:border-[#38D2E8] hover:text-[#38D2E8]"
               >
                 {vehicle === 'suv' ? <Tractor className="h-3.5 w-3.5" /> : <Car className="h-3.5 w-3.5" />}
               </button>
@@ -1462,7 +1614,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                 value={branchQuery}
                 onChange={(e) => setBranchQuery(e.target.value)}
                 placeholder="Filter variant / branch..."
-                className="h-[24px] w-full rounded-[2px] border border-[#222B33] bg-[#0A0E11] pl-2 pr-11 text-[10.5px] text-[#CBD6DF] placeholder-[#5A6873] outline-none focus:border-[#38D2E8]/70"
+                className="h-[23px] w-full rounded-[2px] border border-[#222B33] bg-[#0A0E11] pl-2 pr-10 text-[10.5px] text-[#CBD6DF] placeholder-[#5A6873] outline-none focus:border-[#38D2E8]/70"
               />
               <div className="pointer-events-none absolute right-1.5 flex items-center gap-1 text-[#5E6D79]">
                 <Filter className="h-3 w-3" />
@@ -1470,12 +1622,12 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
               </div>
             </div>
 
-            {/* Variant A v1.0 & Variant B v2.0 Stacked Comparison Rows */}
-            <div className="space-y-1 pt-0.5">
+            {/* Compact 2-Column Variant A v1.0 & Variant B v2.0 Comparison */}
+            <div className="grid grid-cols-2 gap-1">
               {(
                 [
-                  { id: 'v1.0' as VersionId, label: 'Variant A v1.0', sub: 'SOP Baseline' },
-                  { id: 'v2.0' as VersionId, label: 'Variant B v2.0', sub: 'HEAD · Δ Active' },
+                  { id: 'v1.0' as VersionId, label: 'Var A v1.0', sub: 'Baseline' },
+                  { id: 'v2.0' as VersionId, label: 'Var B v2.0', sub: 'HEAD Δ' },
                 ] as const
               ).map((item) => {
                 const isActive =
@@ -1485,14 +1637,14 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => onVersionSelect(item.id)}
-                    className={`flex w-full items-center justify-between rounded-[2px] border border-[#232D35] border-l-2 px-2.5 py-1.5 text-left transition ${
+                    className={`flex items-center justify-between rounded-[2px] border border-[#232D35] border-l-2 px-1.5 py-1 text-left transition ${
                       isActive
                         ? 'border-l-[#38D2E8] bg-[#1C262E] text-[#EDF5FA]'
                         : 'border-l-transparent bg-[#151B20] text-[#8E9CA7] hover:bg-[#1A2229] hover:text-[#D5DFE7]'
                     }`}
                   >
-                    <span className="truncate text-[11px] font-medium">{item.label}</span>
-                    <span className="font-mono-telemetry text-[9px] text-[#6E7F8C]">{item.sub}</span>
+                    <span className="text-[10.5px] font-medium">{item.label}</span>
+                    <span className="font-mono-telemetry text-[8.5px] text-[#6E7F8C]">{item.sub}</span>
                   </button>
                 );
               })}
@@ -1501,12 +1653,12 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
         )}
       </div>
 
-      {/* Section 2: Software Branch Hierarchy (Folder tree exact match to video) */}
+      {/* Section 2: Software Branch Hierarchy (Zero Ellipsis Clipping) */}
       <div className="flex min-h-0 flex-1 flex-col">
         <button
           type="button"
           onClick={() => setTreeCollapsed((v) => !v)}
-          className="studio-dock-header flex h-[28px] w-full shrink-0 items-center justify-between px-2.5 text-[11px] font-medium"
+          className="studio-dock-header flex h-[25px] w-full shrink-0 items-center justify-between px-2.5 text-[11px] font-medium"
         >
           <span className="flex items-center gap-1.5">
             {treeCollapsed ? (
@@ -1521,7 +1673,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
 
         {!treeCollapsed && (
           <div
-            className="flex-1 space-y-1 overflow-y-auto p-2"
+            className="flex-1 space-y-1 overflow-y-auto px-2 py-1.5"
             onMouseLeave={() => onHover(null)}
             role="tree"
             aria-label="Software branch hierarchy"
@@ -1537,7 +1689,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                 <div key={group.id} role="treeitem" aria-expanded={isOpen}>
                   <div
                     onMouseEnter={() => onHover(groupKey)}
-                    className={`group relative flex items-center gap-1 rounded-[2px] border px-1.5 py-1 transition ${
+                    className={`group relative flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 transition ${
                       groupFocused
                         ? 'border-[#38D2E8]/70 bg-[#1A2831] text-white'
                         : groupHasFocus
@@ -1573,7 +1725,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                       ) : (
                         <Folder className="h-3.5 w-3.5 shrink-0 text-[#7F8E9B]" />
                       )}
-                      <span className="truncate text-[11px] font-medium">{group.label}</span>
+                      <span className="text-[11px] font-semibold">{group.label}</span>
                       <span className="ml-auto shrink-0 font-mono-telemetry text-[9px] text-[#62717D]">
                         {deltas}Δ
                       </span>
@@ -1582,7 +1734,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
 
                   {isOpen && (
                     <div
-                      className="ml-3 mt-0.5 space-y-0.5 border-l border-[#253039] pl-2"
+                      className="ml-1.5 mt-0.5 space-y-0.5 border-l border-[#253039] pl-1.5"
                       role="group"
                     >
                       {group.children.map((leaf) => {
@@ -1602,10 +1754,10 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                             onMouseEnter={() => onHover(leaf.id)}
                             onFocus={() => onHover(leaf.id)}
                             onClick={() => onSelect(leaf.id)}
-                            className={`group relative flex w-full items-center gap-1.5 rounded-[2px] border px-2 py-1 text-left transition ${
+                            className={`group relative flex w-full items-center gap-1.5 rounded-[2px] border px-1.5 py-1 text-left transition ${
                               isFocused
                                 ? 'bg-[#1D2831] text-white'
-                                : 'border-[#1E262D]/80 bg-[#151B20]/90 text-[#A7B4BE] hover:border-[#2E3C47] hover:bg-[#1B232A] hover:text-[#E7F0F6]'
+                                : 'border-[#1E262D]/80 bg-[#151B20]/90 text-[#B3C0CA] hover:border-[#2E3C47] hover:bg-[#1B232A] hover:text-[#E7F0F6]'
                             }`}
                             style={
                               isFocused
@@ -1620,13 +1772,16 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
                               className="h-3 w-3 shrink-0"
                               style={{ color: isFocused ? accent : '#6A7986' }}
                             />
-                            <span className="min-w-0 flex-1 truncate text-[11px]">
+                            <span className="min-w-0 flex-1 whitespace-normal break-words text-[11px] leading-snug">
                               {leaf.label}
                               {dnp ? (
                                 <span className="ml-1 font-mono-telemetry text-[8.5px] text-[#6B7B87]">
                                   (DNP)
                                 </span>
                               ) : null}
+                            </span>
+                            <span className="shrink-0 font-mono-telemetry text-[8.5px] text-[#6F8290]">
+                              {leaf.canId}
                             </span>
                             {isPinned && (
                               <span
@@ -1652,7 +1807,7 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
         )}
 
         {/* Compact Legend Footer in Left Dock */}
-        <div className="shrink-0 border-t border-[#1E262D] bg-[#0D1115] px-2.5 py-1.5 font-mono-telemetry text-[9px] text-[#6A7985]">
+        <div className="shrink-0 border-t border-[#1E262D] bg-[#0D1115] px-2.5 py-1 font-mono-telemetry text-[9px] text-[#6A7985]">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-[#E8A233]" />
@@ -1669,9 +1824,9 @@ const LeftStudioDock: React.FC<LeftStudioDockProps> = ({
           </div>
         </div>
       </div>
-    </aside>
+    </div>
   );
-};
+});
 
 /* ========================================================================== */
 /*  CENTER — Multi-Layer Glowing CAD Vector Fallback                          */
@@ -1823,8 +1978,6 @@ const ThermalFallback: React.FC<{ cfg: VehicleStageConfig; faults: FaultState; u
 /*  CENTER — Cinematic CAD X-Ray + Thermal Viewport (Exact Video Twin)        */
 /* ========================================================================== */
 
-type AssetStatus = 'ok' | 'missing';
-
 interface CameraTransform {
   scale: number;
   tx: number;
@@ -1900,13 +2053,9 @@ interface CadViewportProps {
   onHover: (key: FocusKey | null) => void;
   onSelect: (key: FocusKey) => void;
   vehicleProfile: VehicleProfile;
-  centerMode: CenterViewMode;
-  onCenterModeChange: (m: CenterViewMode) => void;
-  hil: ReturnType<typeof useLiveHilLoop>;
-  safetyTelltale: TelltaleState;
 }
 
-const CadStudioViewport: React.FC<CadViewportProps> = ({
+const CadStudioViewport: React.FC<CadViewportProps> = React.memo(({
   uid,
   cfg,
   vehicle,
@@ -1930,19 +2079,26 @@ const CadStudioViewport: React.FC<CadViewportProps> = ({
   onHover,
   onSelect,
   vehicleProfile,
-  centerMode,
-  onCenterModeChange,
-  hil,
-  safetyTelltale,
 }) => {
-  const [assets, setAssets] = useState<Record<string, AssetStatus>>({});
-  const markAsset = useCallback(
-    (src: string, status: AssetStatus) =>
-      setAssets((prev) => (prev[src] === status ? prev : { ...prev, [src]: status })),
-    [],
-  );
-  const cadOk = assets[cfg.cadSrc] === 'ok';
-  const thermalOk = assets[cfg.thermalSrc] === 'ok';
+  const [assets, setAssets] = useState<Record<string, AssetStatus>>(() => ({
+    ...PRELOADED_STATUS_CACHE,
+  }));
+  const markAsset = useCallback((src: string, status: AssetStatus) => {
+    PRELOADED_STATUS_CACHE[src] = status;
+    setAssets((prev) => (prev[src] === status ? prev : { ...prev, [src]: status }));
+  }, []);
+
+  useEffect(() => {
+    preloadVehicleAssets(markAsset);
+  }, [markAsset]);
+
+  const suvCadOk = assets[STAGES.suv.cadSrc] === 'ok';
+  const tractorCadOk = assets[STAGES.tractor.cadSrc] === 'ok';
+  const suvThermalOk = assets[STAGES.suv.thermalSrc] === 'ok';
+  const tractorThermalOk = assets[STAGES.tractor.thermalSrc] === 'ok';
+  const cadOk = vehicle === 'suv' ? suvCadOk : tractorCadOk;
+  const thermalOk = vehicle === 'suv' ? suvThermalOk : tractorThermalOk;
+
   const h = heat / 100;
   const gw = cfg.gateway;
   const activeFaultCount = FAULT_ORDER.filter((f) => faults[f]).length;
@@ -2047,56 +2203,20 @@ const CadStudioViewport: React.FC<CadViewportProps> = ({
   }, [vehicle, primaryLeaf, cfg, gw]);
 
   return (
-    <div className="relative flex min-h-[380px] flex-1 flex-col overflow-hidden bg-[#06090C]">
-      {/* Top Floating Viewport Bar — matches "Software Components v" tab strip in video */}
-      <div className="z-20 flex h-[32px] shrink-0 items-center justify-between border-b border-[#192128] bg-[#0A0F13]/95 px-2.5">
-        <div className="flex h-full items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onCenterModeChange('cad')}
-            className={`relative flex h-full items-center gap-1.5 px-2.5 text-[11px] font-medium transition ${
-              centerMode === 'cad'
-                ? 'bg-[#131A20] text-[#EFF6FA]'
-                : 'text-[#83929E] hover:text-[#D8E2EA]'
-            }`}
-          >
-            <span>Software Components</span>
-            <ChevronDown className="h-3 w-3 text-[#788894]" />
-            {centerMode === 'cad' && (
-              <span
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#38D2E8]"
-                style={{ boxShadow: '0 0 8px rgba(56,210,232,0.8)' }}
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onCenterModeChange('cluster')}
-            className={`relative flex h-full items-center gap-1.5 px-2.5 text-[11px] font-medium transition ${
-              centerMode === 'cluster'
-                ? 'bg-[#131A20] text-[#EFF6FA]'
-                : 'text-[#83929E] hover:text-[#D8E2EA]'
-            }`}
-          >
-            <Gauge className="h-3.5 w-3.5 text-[#38D2E8]" />
-            <span>E-Cockpit Cluster HUD</span>
-            <span className="rounded-[2px] border border-[#34B87A]/40 bg-[#152A20] px-1 font-mono-telemetry text-[8.5px] text-[#6BE3A9]">
-              {hil.loop.frame.speed.toFixed(0)} km/h
-            </span>
-            {centerMode === 'cluster' && (
-              <span
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#38D2E8]"
-                style={{ boxShadow: '0 0 8px rgba(56,210,232,0.8)' }}
-              />
-            )}
-          </button>
+    <div className="relative flex min-h-[280px] flex-1 flex-col overflow-hidden bg-[#06090C]">
+      {/* Compact CAD Stage Sub-Header */}
+      <div className="z-20 flex h-[28px] shrink-0 items-center justify-between border-b border-[#192128] bg-[#0A0F13]/95 px-2.5">
+        <div className="flex items-center gap-2 text-[10.5px] font-medium text-[#B8C7D3]">
+          <span className="font-semibold text-[#EFF6FA]">{cfg.label}</span>
+          <span className="hidden font-mono-telemetry text-[9.5px] text-[#6E808E] sm:inline">
+            · {cfg.sub}
+          </span>
         </div>
 
         {/* Right viewport studio controls */}
         <div className="flex items-center gap-1.5">
           {/* Quick SUV / Tractor studio switch */}
-          <div className="hidden items-center rounded-[2px] border border-[#232D36] bg-[#0D1216] p-0.5 sm:inline-flex">
+          <div className="inline-flex items-center rounded-[2px] border border-[#232D36] bg-[#0D1216] p-0.5">
             {(['suv', 'tractor'] as VehicleKind[]).map((v) => {
               const Icon = v === 'suv' ? Car : Tractor;
               const active = vehicle === v;
@@ -2112,7 +2232,7 @@ const CadStudioViewport: React.FC<CadViewportProps> = ({
                   }`}
                 >
                   <Icon className="h-3 w-3" />
-                  <span>{v === 'suv' ? 'Tata SUV' : 'Tractor'}</span>
+                  <span>{v === 'suv' ? 'Tata SUV' : 'Agri Tractor'}</span>
                 </button>
               );
             })}
@@ -2132,7 +2252,7 @@ const CadStudioViewport: React.FC<CadViewportProps> = ({
             Zoom {autoZoom ? 'ON' : 'OFF'}
           </button>
 
-          {(cam.zoomed || zoomLocked) && centerMode === 'cad' && (
+          {(cam.zoomed || zoomLocked) && (
             <button
               type="button"
               onClick={onResetZoom}
@@ -2172,181 +2292,195 @@ const CadStudioViewport: React.FC<CadViewportProps> = ({
         </div>
       </div>
 
-      {/* ==================================================================== */}
-      {/*  VIEW MODE A: FULL CINEMATIC 3D CAD / THERMAL STAGE (DEFAULT)        */}
-      {/* ==================================================================== */}
-      {centerMode === 'cad' ? (
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget && zoomLocked) onResetZoom();
+        }}
+        className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#06090C]"
+      >
+        {/* Backdrop 1: Subtle Studio Telemetry Grid */}
         <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget && zoomLocked) onResetZoom();
-          }}
-          className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#06090C]"
+          className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+            isCriticalStress ? 'hud-cyber-grid-alert opacity-55' : 'hud-cyber-grid opacity-45'
+          }`}
+        />
+
+        {/* Backdrop 2: Glossy 3D Perspective CAD Floor Grid */}
+        <div
+          className="pointer-events-none absolute inset-x-[-18%] bottom-[-20%] h-[58%] overflow-hidden"
+          aria-hidden="true"
         >
-          {/* Backdrop 1: Subtle Studio Telemetry Grid */}
           <div
-            className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
-              isCriticalStress ? 'hud-cyber-grid-alert opacity-55' : 'hud-cyber-grid opacity-45'
+            className={`h-full w-full transition-all duration-700 ${
+              isCriticalStress ? 'hud-perspective-floor-alert' : 'hud-perspective-floor'
             }`}
           />
+        </div>
 
-          {/* Backdrop 2: Glossy 3D Perspective CAD Floor Grid */}
-          <div
-            className="pointer-events-none absolute inset-x-[-18%] bottom-[-20%] h-[58%] overflow-hidden"
-            aria-hidden="true"
-          >
-            <div
-              className={`h-full w-full transition-all duration-700 ${
-                isCriticalStress ? 'hud-perspective-floor-alert' : 'hud-perspective-floor'
-              }`}
-            />
-          </div>
+        {/* Backdrop 3: Studio Ambient Overhead & Under-Chassis Glow */}
+        <div
+          className="hud-spotlight pointer-events-none absolute left-1/2 top-1/2 h-[115%] w-[115%] transition-all duration-700"
+          style={{ background: spotlightPrimary }}
+        />
 
-          {/* Backdrop 3: Studio Ambient Overhead & Under-Chassis Glow */}
-          <div
-            className="hud-spotlight pointer-events-none absolute left-1/2 top-1/2 h-[115%] w-[115%] transition-all duration-700"
-            style={{ background: spotlightPrimary }}
-          />
+        {/* Vignette */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 84% 80% at 50% 48%, transparent 52%, rgba(5,8,11,0.88) 100%)',
+          }}
+        />
 
-          {/* Vignette */}
+        {/* Video-Style Top-Center Azimuth / Calibration Compass HUD */}
+        <div className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 opacity-75">
+          <svg width="310" height="22" viewBox="0 0 310 24" className="max-w-[56vw]">
+            <line x1="16" y1="12" x2="294" y2="12" stroke="#4D5F6D" strokeWidth="1" />
+            {Array.from({ length: 29 }, (_, idx) => {
+              const x = 16 + idx * 10;
+              const major = idx % 7 === 0;
+              return (
+                <line
+                  key={idx}
+                  x1={x}
+                  y1={major ? 7 : 10}
+                  x2={x}
+                  y2={major ? 16 : 14}
+                  stroke={major ? '#8CA1B0' : '#43525E'}
+                  strokeWidth="1"
+                />
+              );
+            })}
+            <polygon points="155,10 151,4 159,4" fill="#DCE4EA" />
+            <text x="16" y="7" fontSize="7" fill="#6F8290" fontFamily="JetBrains Mono, monospace">
+              100
+            </text>
+            <text x="278" y="7" fontSize="7" fill="#6F8290" fontFamily="JetBrains Mono, monospace">
+              1000
+            </text>
+          </svg>
+        </div>
+
+        {/* Left & Right Vertical Calibration Tick Rulers */}
+        <div className="pointer-events-none absolute bottom-14 left-4 top-12 z-20 hidden w-4 flex-col items-center justify-between opacity-55 sm:flex">
+          <span className="h-px w-2.5 bg-[#6E808E]" />
+          <div className="hud-ruler-left my-1 w-2 flex-1" />
+          <span className="font-mono-telemetry text-[8px] text-[#8FA4B2]">▸</span>
+          <div className="hud-ruler-left my-1 w-2 flex-1" />
+          <span className="h-px w-2.5 bg-[#6E808E]" />
+        </div>
+        <div className="pointer-events-none absolute bottom-14 right-4 top-12 z-20 hidden w-4 flex-col items-center justify-between opacity-55 sm:flex">
+          <span className="h-px w-2.5 bg-[#6E808E]" />
+          <div className="hud-ruler-left my-1 w-2 flex-1" />
+          <span className="font-mono-telemetry text-[8px] text-[#8FA4B2]">◂</span>
+          <div className="hud-ruler-left my-1 w-2 flex-1" />
+          <span className="h-px w-2.5 bg-[#6E808E]" />
+        </div>
+
+        {/* Subtle Top-Right Monospace Micro Architecture Block */}
+        <div className="pointer-events-none absolute right-8 top-3 z-20 hidden text-right font-mono-telemetry text-[8px] leading-[1.35] text-[#5B6E7B] xl:block">
+          <div className="text-[#7E94A3]">V-TRACK CAD STUDIO · ISO 26262</div>
+          <div>{vehicleProfile.architecture}</div>
+        </div>
+
+        {/* 16:9 Centered Aspect-Locked Interactive Vehicle Stage */}
+        <div className="relative z-10 flex h-full w-full items-center justify-center px-2 pb-9 pt-4">
           <div
-            className="pointer-events-none absolute inset-0"
+            className="relative max-h-full max-w-full"
             style={{
-              background:
-                'radial-gradient(ellipse 84% 80% at 50% 48%, transparent 52%, rgba(5,8,11,0.88) 100%)',
+              aspectRatio: `${VIEW_W} / ${VIEW_H}`,
+              width: 'min(100%, calc((100vh - 200px) * 1.792))',
             }}
-          />
-
-          {/* Video-Style Top-Center Azimuth / Calibration Compass HUD */}
-          <div className="pointer-events-none absolute left-1/2 top-2.5 z-20 -translate-x-1/2 opacity-75">
-            <svg width="310" height="24" viewBox="0 0 310 24" className="max-w-[56vw]">
-              <line x1="16" y1="12" x2="294" y2="12" stroke="#4D5F6D" strokeWidth="1" />
-              {Array.from({ length: 29 }, (_, idx) => {
-                const x = 16 + idx * 10;
-                const major = idx % 7 === 0;
-                return (
-                  <line
-                    key={idx}
-                    x1={x}
-                    y1={major ? 7 : 10}
-                    x2={x}
-                    y2={major ? 16 : 14}
-                    stroke={major ? '#8CA1B0' : '#43525E'}
-                    strokeWidth="1"
-                  />
-                );
-              })}
-              <polygon points="155,10 151,4 159,4" fill="#DCE4EA" />
-              <text x="16" y="7" fontSize="7" fill="#6F8290" fontFamily="JetBrains Mono, monospace">
-                100
-              </text>
-              <text x="278" y="7" fontSize="7" fill="#6F8290" fontFamily="JetBrains Mono, monospace">
-                1000
-              </text>
-            </svg>
-          </div>
-
-          {/* Left & Right Vertical Calibration Tick Rulers */}
-          <div className="pointer-events-none absolute bottom-16 left-4 top-14 z-20 hidden w-4 flex-col items-center justify-between opacity-55 sm:flex">
-            <span className="h-px w-2.5 bg-[#6E808E]" />
-            <div className="hud-ruler-left my-1 w-2 flex-1" />
-            <span className="font-mono-telemetry text-[8px] text-[#8FA4B2]">▸</span>
-            <div className="hud-ruler-left my-1 w-2 flex-1" />
-            <span className="h-px w-2.5 bg-[#6E808E]" />
-          </div>
-          <div className="pointer-events-none absolute bottom-16 right-4 top-14 z-20 hidden w-4 flex-col items-center justify-between opacity-55 sm:flex">
-            <span className="h-px w-2.5 bg-[#6E808E]" />
-            <div className="hud-ruler-left my-1 w-2 flex-1" />
-            <span className="font-mono-telemetry text-[8px] text-[#8FA4B2]">◂</span>
-            <div className="hud-ruler-left my-1 w-2 flex-1" />
-            <span className="h-px w-2.5 bg-[#6E808E]" />
-          </div>
-
-          {/* Subtle Top-Right Monospace Micro Telemetry Block */}
-          <div className="pointer-events-none absolute right-8 top-4 z-20 hidden text-right font-mono-telemetry text-[8px] leading-[1.35] text-[#5B6E7B] xl:block">
-            <div className="text-[#7E94A3]">V-TRACK CAD STUDIO · ISO 26262</div>
-            <div>{vehicleProfile.architecture}</div>
-            <div>
-              VBAT {hil.loop.frame.vbat.toFixed(2)}V · PITCH {hil.loop.frame.pitch.toFixed(1)}° · ROLL{' '}
-              {hil.loop.frame.roll.toFixed(1)}°
-            </div>
-          </div>
-
-          {/* 16:9 Centered Aspect-Locked Interactive Vehicle Stage */}
-          <div className="relative z-10 flex h-full w-full items-center justify-center px-2 pb-10 pt-5">
+          >
+            {/* Camera Stage (smooth hover/click zoom) */}
             <div
-              className="relative max-h-full max-w-full"
+              className="hud-camera-stage absolute inset-0"
               style={{
-                aspectRatio: `${VIEW_W} / ${VIEW_H}`,
-                width: 'min(100%, calc((100vh - 210px) * 1.792))',
+                transform: `translate(${cam.tx.toFixed(2)}%, ${cam.ty.toFixed(2)}%) scale(${cam.scale})`,
               }}
             >
-              {/* Camera Stage (smooth hover/click zoom) */}
+              {/* Localized volumetric glow behind focused hardware node */}
               <div
-                className="hud-camera-stage absolute inset-0"
+                className="pointer-events-none absolute h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500"
                 style={{
-                  transform: `translate(${cam.tx.toFixed(2)}%, ${cam.ty.toFixed(2)}%) scale(${cam.scale})`,
+                  left: `${(activePoint.x / VIEW_W) * 100}%`,
+                  top: `${(activePoint.y / VIEW_H) * 100}%`,
+                  background: isCriticalStress
+                    ? 'radial-gradient(circle, rgba(220,60,60,0.42) 0%, transparent 72%)'
+                    : 'radial-gradient(circle, rgba(56,210,232,0.28) 0%, rgba(232,162,51,0.16) 45%, transparent 74%)',
                 }}
+              />
+
+              {/* Seamless Preloaded CAD + Thermal Stack (both vehicles stay decoded in DOM — zero blank flash) */}
+              <div
+                className={`hud-vehicle-mask absolute inset-0 ${
+                  cadOk || thermalOk ? 'mix-blend-lighten' : ''
+                }`}
               >
-                {/* Localized volumetric glow behind focused hardware node */}
-                <div
-                  className="pointer-events-none absolute h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500"
-                  style={{
-                    left: `${(activePoint.x / VIEW_W) * 100}%`,
-                    top: `${(activePoint.y / VIEW_H) * 100}%`,
-                    background: isCriticalStress
-                      ? 'radial-gradient(circle, rgba(220,60,60,0.42) 0%, transparent 72%)'
-                      : 'radial-gradient(circle, rgba(56,210,232,0.28) 0%, rgba(232,162,51,0.16) 45%, transparent 74%)',
-                  }}
-                />
-
-                {/* Seamless Masked CAD + Thermal Vehicle Stack (clips bottom-right source corner) */}
-                <div
-                  className={`hud-vehicle-mask absolute inset-0 ${
-                    cadOk || thermalOk ? 'mix-blend-lighten' : ''
-                  }`}
-                >
-                  <div className="absolute inset-0">
-                    <img
-                      key={cfg.cadSrc}
-                      src={cfg.cadSrc}
-                      alt={`${cfg.label} CAD x-ray`}
-                      onLoad={() => markAsset(cfg.cadSrc, 'ok')}
-                      onError={() => markAsset(cfg.cadSrc, 'missing')}
-                      className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300"
-                      style={{
-                        display: assets[cfg.cadSrc] === 'missing' ? 'none' : undefined,
-                        opacity: cadOk ? 1 : 0,
-                      }}
-                      draggable={false}
-                    />
-                    {!cadOk && (
-                      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
-                        {vehicle === 'suv' ? <SuvSchematic uid={uid} /> : <TractorSchematic uid={uid} />}
-                      </svg>
-                    )}
-                  </div>
-
-                  {/* Thermal Layer Overlay */}
-                  <div
-                    className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-                    style={{ opacity: h }}
-                  >
-                    <img
-                      key={cfg.thermalSrc}
-                      src={cfg.thermalSrc}
-                      alt={`${cfg.label} thermal heatmap`}
-                      onLoad={() => markAsset(cfg.thermalSrc, 'ok')}
-                      onError={() => markAsset(cfg.thermalSrc, 'missing')}
-                      className="absolute inset-0 h-full w-full object-contain"
-                      style={{
-                        display: assets[cfg.thermalSrc] === 'missing' ? 'none' : undefined,
-                        opacity: thermalOk ? 1 : 0,
-                      }}
-                      draggable={false}
-                    />
-                    {!thermalOk && <ThermalFallback cfg={cfg} faults={faults} uid={uid} />}
-                  </div>
+                <div className="absolute inset-0">
+                  <img
+                    src={STAGES.suv.cadSrc}
+                    alt="Tata SUV CAD x-ray"
+                    onLoad={() => markAsset(STAGES.suv.cadSrc, 'ok')}
+                    onError={() => markAsset(STAGES.suv.cadSrc, 'missing')}
+                    className="absolute inset-0 h-full w-full object-contain"
+                    style={{
+                      display: assets[STAGES.suv.cadSrc] === 'missing' ? 'none' : undefined,
+                      opacity: vehicle === 'suv' && suvCadOk ? 1 : 0,
+                    }}
+                    draggable={false}
+                  />
+                  <img
+                    src={STAGES.tractor.cadSrc}
+                    alt="Agri Tractor CAD x-ray"
+                    onLoad={() => markAsset(STAGES.tractor.cadSrc, 'ok')}
+                    onError={() => markAsset(STAGES.tractor.cadSrc, 'missing')}
+                    className="absolute inset-0 h-full w-full object-contain"
+                    style={{
+                      display: assets[STAGES.tractor.cadSrc] === 'missing' ? 'none' : undefined,
+                      opacity: vehicle === 'tractor' && tractorCadOk ? 1 : 0,
+                    }}
+                    draggable={false}
+                  />
+                  {!cadOk && (
+                    <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
+                      {vehicle === 'suv' ? <SuvSchematic uid={uid} /> : <TractorSchematic uid={uid} />}
+                    </svg>
+                  )}
                 </div>
+
+                {/* Thermal Layer Overlay (both thermal images stay pre-decoded in DOM) */}
+                <div
+                  className="pointer-events-none absolute inset-0 transition-opacity duration-200"
+                  style={{ opacity: h }}
+                >
+                  <img
+                    src={STAGES.suv.thermalSrc}
+                    alt="Tata SUV thermal heatmap"
+                    onLoad={() => markAsset(STAGES.suv.thermalSrc, 'ok')}
+                    onError={() => markAsset(STAGES.suv.thermalSrc, 'missing')}
+                    className="absolute inset-0 h-full w-full object-contain"
+                    style={{
+                      display: assets[STAGES.suv.thermalSrc] === 'missing' ? 'none' : undefined,
+                      opacity: vehicle === 'suv' && suvThermalOk ? 1 : 0,
+                    }}
+                    draggable={false}
+                  />
+                  <img
+                    src={STAGES.tractor.thermalSrc}
+                    alt="Agri Tractor thermal heatmap"
+                    onLoad={() => markAsset(STAGES.tractor.thermalSrc, 'ok')}
+                    onError={() => markAsset(STAGES.tractor.thermalSrc, 'missing')}
+                    className="absolute inset-0 h-full w-full object-contain"
+                    style={{
+                      display: assets[STAGES.tractor.thermalSrc] === 'missing' ? 'none' : undefined,
+                      opacity: vehicle === 'tractor' && tractorThermalOk ? 1 : 0,
+                    }}
+                    draggable={false}
+                  />
+                  {!thermalOk && <ThermalFallback cfg={cfg} faults={faults} uid={uid} />}
+                </div>
+              </div>
 
                 {/* Holographic Cyan Wireframe Morph Sweep on Vehicle Switch */}
                 {morphKey > 0 && (
@@ -2823,25 +2957,13 @@ const CadStudioViewport: React.FC<CadViewportProps> = ({
               360 · 385 · 39 · ZOOM <span className="text-[#9CB0BE]">{cam.scale.toFixed(2)}×</span>
             </div>
           </div>
-        </div>
-      ) : (
-        <VirtualClusterStage
-          uid={uid}
-          vehicle={vehicle}
-          cfg={cfg}
-          faults={faults}
-          highVibOrTiltAlert={highVibOrTiltAlert}
-          hil={hil}
-          safetyTelltale={safetyTelltale}
-          onBackToCad={() => onCenterModeChange('cad')}
-        />
-      )}
+      </div>
     </div>
   );
-};
+});
 
 /* ========================================================================== */
-/*  CENTER VIEW B — Virtual Digital Cluster HUD (All Logic Preserved)         */
+/*  MODE B — Live ESP32 HIL & Oracle Full 1080p Stage Dashboard               */
 /* ========================================================================== */
 
 const ArcGauge: React.FC<{
@@ -2904,7 +3026,7 @@ const TiltGauge: React.FC<{ pitch: number; roll: number; limit: number; uid: str
   limit,
   uid,
 }) => {
-  const warn = Math.abs(roll) > limit;
+  const warn = Math.abs(roll) > limit || Math.abs(pitch) > 25;
   const off = clamp(pitch, -25, 25) * 1.4;
   return (
     <svg viewBox="0 0 120 104" className="h-full w-full">
@@ -2959,7 +3081,7 @@ const TelltaleTile: React.FC<{
   blink?: boolean;
 }> = ({ on, color, icon: Icon, label, blink }) => (
   <div
-    className={`flex flex-col items-center justify-center gap-0.5 rounded-[2px] border px-1 py-1.5 transition-all ${
+    className={`flex flex-col items-center justify-center gap-0.5 rounded-[2px] border px-1 py-1 transition-all ${
       on ? '' : 'border-[#202931] bg-[#0B0F13] text-[#4C5C68]'
     } ${blink ? 'hud-blink' : ''}`}
     style={
@@ -2969,7 +3091,7 @@ const TelltaleTile: React.FC<{
     }
     title={label}
   >
-    <Icon className="h-4 w-4" />
+    <Icon className="h-3.5 w-3.5" />
     <span className="text-center font-mono-telemetry text-[8px] leading-tight">{label}</span>
   </div>
 );
@@ -2980,28 +3102,22 @@ const VirtualClusterStage: React.FC<{
   cfg: VehicleStageConfig;
   faults: FaultState;
   highVibOrTiltAlert: boolean;
-  hil: ReturnType<typeof useLiveHilLoop>;
   safetyTelltale: TelltaleState;
-  onBackToCad: () => void;
-}> = ({ uid, vehicle, cfg, faults, highVibOrTiltAlert, hil, safetyTelltale, onBackToCad }) => {
-  const {
-    loop,
-    simMode,
-    setSimMode,
-    serialStatus,
-    serialMsg,
-    serialSupported,
-    connectSerial,
-    disconnectSerial,
-    esp32,
-  } = hil;
+}> = React.memo(({ uid, vehicle, cfg, faults, highVibOrTiltAlert, safetyTelltale }) => {
+  const { loop, esp32 } = useIsolatedHilLoop();
   const f = loop.frame;
   const meta = SOURCE_META[loop.source];
-  const vibMax = esp32?.status === 'connected' ? 3.0 : vehicle === 'suv' ? 0.25 : 0.6;
-  const vibLimit = esp32?.status === 'connected' ? SHAKE_ALERT_THRESHOLD : vehicle === 'suv' ? 0.1 : 0.35;
+  const peakVib = loop.history.reduce((m, s) => Math.max(m, s.vib), 0);
+  const vibMax =
+    esp32.isLive
+      ? Math.max(0.5, Math.min(3.0, Math.ceil(Math.max(peakVib, 0.35) * 2) / 2))
+      : vehicle === 'suv'
+        ? 0.25
+        : 0.6;
+  const vibLimit = esp32.isLive ? SHAKE_ALERT_THRESHOLD : vehicle === 'suv' ? 0.1 : 0.35;
   const vRatio = clamp(f.vbat / 16, 0, 1);
   const vColor = f.vbat < 7.5 ? '#DC3C3C' : f.vbat < 9.5 ? '#E8A233' : '#34B87A';
-  const tiltWarn = Math.abs(f.roll) > cfg.rollLimitDeg || highVibOrTiltAlert;
+  const tiltWarn = Math.abs(f.roll) > cfg.rollLimitDeg || Math.abs(f.pitch) > 25 || highVibOrTiltAlert;
   const lowV = f.vbat < 9.0;
   const safetyColor =
     safetyTelltale === 'late'
@@ -3011,214 +3127,218 @@ const VirtualClusterStage: React.FC<{
         : '#34B87A';
 
   return (
-    <div className="hud-grid-bg flex flex-1 flex-col overflow-y-auto bg-[#070B0E] p-3.5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Activity className="h-4 w-4 text-[#34B87A]" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF5]">
-            Live ESP32 + IMU Hardware Loop &amp; Virtual E-Cockpit Cluster
-          </span>
-          <span className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 font-mono-telemetry text-[10px] ${meta.cls}`}>
-            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />
-            {meta.label}
+    <div className="hud-grid-bg flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-y-auto bg-[#070B0E] p-2.5 lg:p-3">
+      {/* Top Status Strip inside Live HIL Stage */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Activity className="h-3.5 w-3.5 text-[#34B87A]" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E6EFF5]">
+            Live ESP32 + MPU6050 Hardware Loop · Virtual E-Cockpit
           </span>
         </div>
-
-        <button
-          type="button"
-          onClick={onBackToCad}
-          className="studio-btn inline-flex items-center gap-1 px-2.5 py-1 text-[10.5px] font-medium"
-        >
-          Return to 3D CAD Twin
-        </button>
-      </div>
-
-      {/* Hardware Connection Controls */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-[#202931] bg-[#0E1317] p-2.5">
-        {serialStatus === 'connected' ? (
-          <button
-            type="button"
-            onClick={() => void disconnectSerial()}
-            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#DC3C3C]/50 bg-[#2C1215] px-3 py-1 text-[11px] font-semibold text-[#F89A9A] transition hover:brightness-110"
-          >
-            <Unplug className="h-3.5 w-3.5" />
-            Disconnect ESP32
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void connectSerial()}
-            disabled={serialStatus === 'connecting'}
-            title={serialSupported ? 'Opens Chrome serial port picker (115200 baud)' : 'Web Serial requires Chrome/Edge'}
-            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#34B87A]/50 bg-[#173024] px-3 py-1 text-[11px] font-semibold text-[#7CE5B2] transition hover:brightness-110 disabled:opacity-50"
-          >
-            <Usb className="h-3.5 w-3.5" />
-            {serialStatus === 'connecting' ? 'Opening port…' : 'Connect ESP32/IMU (Web Serial)'}
-          </button>
-        )}
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={simMode}
-          onClick={() => setSimMode((s) => !s)}
-          className={`inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 text-[11px] font-medium transition ${
-            simMode
-              ? 'border-[#38D2E8]/55 bg-[#12262F] text-[#7BE7F7]'
-              : 'border-[#232D36] bg-[#0B0F13] text-[#8393A0] hover:text-[#DCE4EA]'
-          }`}
-        >
-          <span className={`relative h-3 w-5.5 rounded-full transition ${simMode ? 'bg-[#38D2E8]' : 'bg-[#2C3741]'}`}>
-            <span className={`absolute top-0.5 h-2 w-2 rounded-full bg-white transition-all ${simMode ? 'left-3' : 'left-0.5'}`} />
-          </span>
-          Simulated Hardware Mode
-        </button>
-
-        <span className="ml-auto font-mono-telemetry text-[10px] text-[#6B7B88]">
-          {serialStatus === 'connected'
-            ? `${loop.hz.toFixed(1)} Hz · ${loop.frames} pkts${esp32?.imuStatus === false ? ' · IMU CHECK' : ''}`
-            : serialSupported
-              ? 'navigator.serial ready'
-              : 'navigator.serial unavailable'}
+        <span className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 font-mono-telemetry text-[9.5px] ${meta.cls}`}>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />
+          {meta.label}
         </span>
       </div>
 
-      {(serialMsg || esp32?.lastRawJson) && (
-        <div className="-mt-1.5 mb-2.5 truncate font-mono-telemetry text-[10px] text-[#8DA0AE]">
-          {esp32?.lastRawJson ? `RAW: ${esp32.lastRawJson}` : `› ${serialMsg}`}
+      {/* Row 1: 3 Primary Gauges (Speed, RPM, Tilt/Pitch Artificial Horizon) */}
+      <div className="grid shrink-0 grid-cols-3 gap-2.5 rounded-[2px] border border-[#222C34] bg-[#0B1014] p-2.5 shadow-[inset_0_0_32px_rgba(56,210,232,0.05)]">
+        <div className="h-[112px] xl:h-[126px]">
+          <ArcGauge value={f.speed} max={cfg.speedMax} label="SPEED" unit="km/h" color="#38D2E8" sub={f.gear} />
         </div>
-      )}
-
-      {/* Virtual Digital Cluster Surface */}
-      <div className="flex flex-1 flex-col justify-between rounded-[2px] border border-[#222C34] bg-[#0B1014] p-3.5 shadow-[inset_0_0_40px_rgba(56,210,232,0.05)]">
-        <div className="grid grid-cols-3 gap-3">
-          <div className="h-32">
-            <ArcGauge value={f.speed} max={cfg.speedMax} label="SPEED" unit="km/h" color="#38D2E8" sub={f.gear} />
-          </div>
-          <div className="h-32">
-            <ArcGauge value={f.rpm} max={cfg.rpmMax} label="RPM" unit="rpm" color="#E8A233" redline={cfg.rpmRedline} />
-          </div>
-          <div className="h-32">
-            <TiltGauge pitch={f.pitch} roll={f.roll} limit={cfg.rollLimitDeg} uid={uid} />
-          </div>
+        <div className="h-[112px] xl:h-[126px]">
+          <ArcGauge value={f.rpm} max={cfg.rpmMax} label="RPM" unit="rpm" color="#E8A233" redline={cfg.rpmRedline} />
         </div>
+        <div className="h-[112px] xl:h-[126px]">
+          <TiltGauge pitch={f.pitch} roll={f.roll} limit={cfg.rollLimitDeg} uid={uid} />
+        </div>
+      </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="rounded-[2px] border border-[#202931] bg-[#0F1418] p-2.5">
-            <div className="flex items-center justify-between font-mono-telemetry text-[9px] uppercase tracking-wider text-[#6D7E8B]">
-              <span>Battery Voltage</span>
-              <span>ADC2_CH0</span>
-            </div>
-            <div className="mt-1 font-mono-telemetry text-xl font-bold" style={{ color: vColor }}>
-              {f.vbat.toFixed(2)}
-              <span className="ml-1 text-[11px] text-[#8696A3]">V</span>
-            </div>
-            <div className="relative mt-2 h-2 rounded-[1px] bg-[#1D262D]">
-              <div
-                className="absolute inset-y-0 left-0 rounded-[1px] transition-all duration-100"
-                style={{ width: `${vRatio * 100}%`, backgroundColor: vColor, boxShadow: `0 0 8px ${vColor}` }}
-              />
-              <div className="absolute -top-0.5 h-3 w-px bg-[#DC3C3C]" style={{ left: `${(6.5 / 16) * 100}%` }} />
-              <div className="absolute -top-0.5 h-3 w-px bg-[#E8A233]" style={{ left: `${(9 / 16) * 100}%` }} />
-            </div>
-            <div className="mt-1 flex justify-between font-mono-telemetry text-[8.5px] text-[#6B7B87]">
-              <span>6.5 V crank floor</span>
-              <span>9.0 V op-min</span>
-            </div>
+      {/* Row 2: Battery Rail + Live 6-DOF IMU Readouts */}
+      <div className="grid shrink-0 grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="rounded-[2px] border border-[#202931] bg-[#0F1418] p-2">
+          <div className="flex items-center justify-between font-mono-telemetry text-[8.5px] uppercase tracking-wider text-[#6D7E8B]">
+            <span>Battery Voltage</span>
+            <span>ADC GPIO34</span>
           </div>
-
-          <div className="rounded-[2px] border border-[#202931] bg-[#0F1418] p-2.5">
-            <div className="flex items-center justify-between font-mono-telemetry text-[9px] uppercase tracking-wider text-[#6D7E8B]">
-              <span className="flex items-center gap-1">
-                <AudioWaveform className="h-3 w-3 text-[#E8A233]" />
-                Road Vibration (g)
-              </span>
-              <span className={f.vib > vibLimit ? 'text-[#F89A9A]' : 'text-[#F2C777]'}>{f.vib.toFixed(3)} g</span>
-            </div>
-            <div className="mt-1 h-[70px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={loop.history} margin={{ top: 4, right: 2, bottom: 0, left: -28 }}>
-                  <defs>
-                    <linearGradient id={`${uid}-vibfill`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'} stopOpacity={0.5} />
-                      <stop offset="100%" stopColor={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="i" hide />
-                  <YAxis domain={[0, vibMax]} tick={{ fontSize: 8, fill: '#6D7E8B' }} tickCount={3} axisLine={false} tickLine={false} />
-                  <ReferenceLine y={vibLimit} stroke="#DC3C3C" strokeDasharray="3 3" strokeOpacity={0.75} />
-                  <Area
-                    type="monotone"
-                    dataKey="vib"
-                    stroke={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'}
-                    strokeWidth={1.5}
-                    fill={`url(#${uid}-vibfill)`}
-                    isAnimationActive={false}
-                    dot={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+          <div className="mt-0.5 font-mono-telemetry text-lg font-bold leading-tight" style={{ color: vColor }}>
+            {f.vbat.toFixed(2)}
+            <span className="ml-1 text-[10px] text-[#8696A3]">V</span>
+          </div>
+          <div className="relative mt-1.5 h-2 rounded-[1px] bg-[#1D262D]">
+            <div
+              className="absolute inset-y-0 left-0 rounded-[1px] transition-all duration-75"
+              style={{ width: `${vRatio * 100}%`, backgroundColor: vColor, boxShadow: `0 0 8px ${vColor}` }}
+            />
+            <div className="absolute -top-0.5 h-3 w-px bg-[#DC3C3C]" style={{ left: `${(6.5 / 16) * 100}%` }} />
+            <div className="absolute -top-0.5 h-3 w-px bg-[#E8A233]" style={{ left: `${(9 / 16) * 100}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between font-mono-telemetry text-[8px] text-[#6B7B87]">
+            <span>6.5V crank</span>
+            <span>9.0V min</span>
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] gap-2">
-          <div
-            className={`flex items-center gap-2 rounded-[2px] border px-2.5 py-1.5 transition-all ${
-              safetyTelltale === 'pending' ? 'hud-blink' : ''
-            }`}
-            style={
-              safetyTelltale === 'on' || safetyTelltale === 'late'
-                ? {
-                    borderColor: `${safetyColor}BB`,
-                    backgroundColor: `${safetyColor}1C`,
-                    color: safetyColor,
-                    boxShadow: `0 0 16px ${safetyColor}44`,
-                  }
-                : safetyTelltale === 'pending'
-                  ? { borderColor: '#E8A23366', color: '#E8A233' }
-                  : { borderColor: '#202931', color: '#4E5D69' }
-            }
-          >
-            {faults.dms ? <Eye className="h-4 w-4 shrink-0" /> : <ShieldCheck className="h-4 w-4 shrink-0" />}
-            <div className="min-w-0">
-              <div className="truncate text-[10px] font-bold uppercase tracking-wide">
-                ASIL-B {highVibOrTiltAlert ? 'Vib/Tilt' : faults.dms ? 'Drowsiness' : 'Safety'} Telltale
-              </div>
-              <div className="truncate font-mono-telemetry text-[9px] opacity-85">
-                {safetyTelltale === 'off' && 'standby'}
-                {safetyTelltale === 'pending' && 'oracle trace in flight…'}
-                {safetyTelltale === 'on' && 'rendered ≤ 100 ms · ROI CRC ✓'}
-                {safetyTelltale === 'late' && 'LATE render · ROI CRC ✗'}
-              </div>
+        <div className="grid grid-cols-3 gap-1.5 rounded-[2px] border border-[#202931] bg-[#0F1418] p-2 font-mono-telemetry text-[9.5px]">
+          <div className="rounded-[2px] border border-[#1B242B] bg-[#090D10] px-2 py-1">
+            <div className="text-[8px] text-[#687986]">PITCH</div>
+            <div className="font-bold text-[#7BE7F7]">
+              {f.pitch >= 0 ? '+' : ''}
+              {f.pitch.toFixed(1)}°
             </div>
           </div>
-          <TelltaleTile on={lowV} color="#DC3C3C" icon={BatteryExclamationPoint} label="LOW VBAT" blink={lowV && f.vbat < 7.5} />
-          <TelltaleTile
-            on={tiltWarn}
-            color={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'}
-            icon={TriangleExclamationPoint}
-            label={highVibOrTiltAlert ? 'VIB / TILT' : 'TILT'}
-            blink={tiltWarn}
-          />
-          <TelltaleTile on={faults.can} color="#38D2E8" icon={Network} label="CAN 0x2F1" />
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-3 gap-2 font-mono-telemetry text-[10px] text-[#8495A2]">
-          <div className="rounded-[2px] border border-[#202931] bg-[#0F1418] px-2 py-1">
-            ax <span className="text-[#38D2E8]">{f.ax.toFixed(3)}</span> g
+          <div className="rounded-[2px] border border-[#1B242B] bg-[#090D10] px-2 py-1">
+            <div className="text-[8px] text-[#687986]">ROLL</div>
+            <div className={`font-bold ${tiltWarn ? 'text-[#F87171]' : 'text-[#7BE7F7]'}`}>
+              {f.roll >= 0 ? '+' : ''}
+              {f.roll.toFixed(1)}°
+            </div>
           </div>
-          <div className="rounded-[2px] border border-[#202931] bg-[#0F1418] px-2 py-1">
-            ay <span className="text-[#38D2E8]">{f.ay.toFixed(3)}</span> g
+          <div className="rounded-[2px] border border-[#1B242B] bg-[#090D10] px-2 py-1">
+            <div className="text-[8px] text-[#687986]">VIBRATION</div>
+            <div className={`font-bold ${f.vib > vibLimit ? 'text-[#F87171]' : 'text-[#F3C878]'}`}>
+              {f.vib.toFixed(3)}g
+            </div>
           </div>
-          <div className="rounded-[2px] border border-[#202931] bg-[#0F1418] px-2 py-1">
-            az <span className="text-[#38D2E8]">{f.az.toFixed(3)}</span> g
+          <div className="rounded-[2px] border border-[#1B242B] bg-[#090D10] px-2 py-1 text-[#93A4B1]">
+            ax <span className="text-[#DCE4EA]">{f.ax.toFixed(3)}</span>g
+          </div>
+          <div className="rounded-[2px] border border-[#1B242B] bg-[#090D10] px-2 py-1 text-[#93A4B1]">
+            ay <span className="text-[#DCE4EA]">{f.ay.toFixed(3)}</span>g
+          </div>
+          <div className="rounded-[2px] border border-[#1B242B] bg-[#090D10] px-2 py-1 text-[#93A4B1]">
+            az <span className="text-[#DCE4EA]">{f.az.toFixed(3)}</span>g
           </div>
         </div>
       </div>
+
+      {/* Row 3: Dual Live Waveforms (Vibration + IMU Tilt) — Flexible height to fit 1080p */}
+      <div className="grid min-h-[126px] flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="flex min-h-[118px] flex-col rounded-[2px] border border-[#202931] bg-[#0F1418] p-2">
+          <div className="flex shrink-0 items-center justify-between font-mono-telemetry text-[9px] uppercase tracking-wider text-[#6D7E8B]">
+            <span className="flex items-center gap-1">
+              <AudioWaveform className="h-3 w-3 text-[#E8A233]" />
+              Live Vibration Waveform (g)
+            </span>
+            <span className={f.vib > vibLimit ? 'font-bold text-[#F89A9A]' : 'text-[#F2C777]'}>
+              {f.vib.toFixed(3)} g
+            </span>
+          </div>
+          <div className="mt-1 min-h-[82px] flex-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={loop.history} margin={{ top: 4, right: 2, bottom: 0, left: -28 }}>
+                <defs>
+                  <linearGradient id={`${uid}-vibfill`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'} stopOpacity={0.5} />
+                    <stop offset="100%" stopColor={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="i" hide />
+                <YAxis domain={[0, vibMax]} tick={{ fontSize: 8, fill: '#6D7E8B' }} tickCount={3} axisLine={false} tickLine={false} />
+                <ReferenceLine y={vibLimit} stroke="#DC3C3C" strokeDasharray="3 3" strokeOpacity={0.75} />
+                <Area
+                  type="monotone"
+                  dataKey="vib"
+                  stroke={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'}
+                  strokeWidth={1.6}
+                  fill={`url(#${uid}-vibfill)`}
+                  isAnimationActive={false}
+                  dot={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="flex min-h-[118px] flex-col rounded-[2px] border border-[#202931] bg-[#0F1418] p-2">
+          <div className="flex shrink-0 items-center justify-between font-mono-telemetry text-[9px] uppercase tracking-wider text-[#6D7E8B]">
+            <span className="flex items-center gap-1">
+              <Compass className="h-3 w-3 text-[#38D2E8]" />
+              Live Tilt Waveform (Pitch / Roll °)
+            </span>
+            <span className="text-[#7BE7F7]">
+              {f.pitch.toFixed(1)}° / {f.roll.toFixed(1)}°
+            </span>
+          </div>
+          <div className="mt-1 min-h-[82px] flex-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={loop.history} margin={{ top: 4, right: 2, bottom: 0, left: -28 }}>
+                <XAxis dataKey="i" hide />
+                <YAxis domain={[-45, 45]} tick={{ fontSize: 8, fill: '#6D7E8B' }} tickCount={3} axisLine={false} tickLine={false} />
+                <ReferenceLine y={0} stroke="#283540" strokeWidth={1} />
+                <ReferenceLine y={cfg.rollLimitDeg} stroke="#DC3C3C" strokeDasharray="3 3" strokeOpacity={0.6} />
+                <ReferenceLine y={-cfg.rollLimitDeg} stroke="#DC3C3C" strokeDasharray="3 3" strokeOpacity={0.6} />
+                <Area
+                  type="monotone"
+                  dataKey="roll"
+                  stroke="#38D2E8"
+                  strokeWidth={1.6}
+                  fill="#38D2E8"
+                  fillOpacity={0.14}
+                  isAnimationActive={false}
+                  dot={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="pitch"
+                  stroke="#34C77B"
+                  strokeWidth={1.3}
+                  fill="none"
+                  isAnimationActive={false}
+                  dot={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 4: ASIL-B Safety Telltales */}
+      <div className="grid shrink-0 grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] gap-2">
+        <div
+          className={`flex items-center gap-2 rounded-[2px] border px-2.5 py-1 transition-all ${
+            safetyTelltale === 'pending' ? 'hud-blink' : ''
+          }`}
+          style={
+            safetyTelltale === 'on' || safetyTelltale === 'late'
+              ? {
+                  borderColor: `${safetyColor}BB`,
+                  backgroundColor: `${safetyColor}1C`,
+                  color: safetyColor,
+                  boxShadow: `0 0 16px ${safetyColor}44`,
+                }
+              : safetyTelltale === 'pending'
+                ? { borderColor: '#E8A23366', color: '#E8A233' }
+                : { borderColor: '#202931', color: '#4E5D69' }
+          }
+        >
+          {faults.dms ? <Eye className="h-4 w-4 shrink-0" /> : <ShieldCheck className="h-4 w-4 shrink-0" />}
+          <div className="min-w-0">
+            <div className="truncate text-[10px] font-bold uppercase tracking-wide">
+              ASIL-B {highVibOrTiltAlert ? 'Vib/Tilt' : faults.dms ? 'Drowsiness' : 'Safety'} Telltale
+            </div>
+            <div className="truncate font-mono-telemetry text-[8.5px] opacity-85">
+              {safetyTelltale === 'off' && 'standby'}
+              {safetyTelltale === 'pending' && 'oracle trace in flight…'}
+              {safetyTelltale === 'on' && 'rendered ≤ 100 ms · ROI CRC ✓'}
+              {safetyTelltale === 'late' && 'LATE render · ROI CRC ✗'}
+            </div>
+          </div>
+        </div>
+        <TelltaleTile on={lowV} color="#DC3C3C" icon={BatteryExclamationPoint} label="LOW VBAT" blink={lowV && f.vbat < 7.5} />
+        <TelltaleTile
+          on={tiltWarn}
+          color={highVibOrTiltAlert ? '#DC3C3C' : '#E8A233'}
+          icon={TriangleExclamationPoint}
+          label={highVibOrTiltAlert ? 'VIB / TILT' : 'TILT'}
+          blink={tiltWarn}
+        />
+        <TelltaleTile on={faults.can} color="#38D2E8" icon={Network} label="CAN 0x2F1" />
+      </div>
     </div>
   );
-};
+});
 
 /* ========================================================================== */
 /*  BOTTOM DOCK — Software Version Timeline (v1.0 to v2.0) (Exact Video Twin) */
@@ -3228,7 +3348,7 @@ const BottomTimelineDock: React.FC<{
   selected: VersionId;
   onSelect: (v: VersionId) => void;
   completed: RunRecord[];
-}> = ({ selected, onSelect, completed }) => {
+}> = React.memo(({ selected, onSelect, completed }) => {
   const [collapsed, setCollapsed] = useState(false);
 
   const selectedIdx = Math.max(
@@ -3247,18 +3367,18 @@ const BottomTimelineDock: React.FC<{
 
   return (
     <div className="shrink-0 border-t border-[#1F272E] bg-[#11161A]">
-      <div className="studio-dock-header flex h-[26px] items-center justify-between px-3 text-[11px]">
+      <div className="studio-dock-header flex h-[24px] items-center justify-between px-3 text-[10.5px]">
         <div className="flex min-w-0 items-center gap-2">
           <span className="font-medium text-[#DCE5EC]">
             Software Version Timeline (v1.0 to v2.0)
           </span>
-          <span className="hidden truncate font-mono-telemetry text-[9.5px] text-[#788A97] xl:inline">
+          <span className="hidden truncate font-mono-telemetry text-[9px] text-[#788A97] xl:inline">
             — {ver.id}: {ver.notes}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span
-            className={`rounded-[2px] border px-1.5 py-px font-mono-telemetry text-[9px] font-semibold ${
+            className={`rounded-[2px] border px-1.5 py-px font-mono-telemetry text-[8.5px] font-semibold ${
               !isHead
                 ? 'border-[#34B87A]/45 bg-[#173024] text-[#7BE5B1]'
                 : gateBlocked
@@ -3280,12 +3400,11 @@ const BottomTimelineDock: React.FC<{
       </div>
 
       {!collapsed && (
-        <div className="grid grid-cols-1 gap-4 px-3.5 py-2.5 lg:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)] lg:items-center">
-          {/* LEFT: Multi-Stop Amber -> Emerald -> Cyan Gradient Timeline */}
+        <div className="grid grid-cols-1 gap-3 px-3 py-1.5 lg:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)] lg:items-center">
           <div>
-            <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
+            <div className="mb-1 flex items-center justify-between text-[10px]">
               <span className="font-medium text-[#C5D1DA]">SIL/HIL Testing Progress</span>
-              <div className="flex items-center gap-1.5 font-mono-telemetry text-[9.5px]">
+              <div className="flex items-center gap-1 font-mono-telemetry text-[9px]">
                 {VERSIONS.map((v) => {
                   const active = v.id === selected;
                   return (
@@ -3293,7 +3412,7 @@ const BottomTimelineDock: React.FC<{
                       key={v.id}
                       type="button"
                       onClick={() => onSelect(v.id)}
-                      className={`rounded-[2px] border px-1.5 py-0.5 transition ${
+                      className={`rounded-[2px] border px-1.5 py-px transition ${
                         active
                           ? 'border-[#38D2E8] bg-[#142A33] font-bold text-[#8CECF9]'
                           : 'border-[#232D36] bg-[#0D1216] text-[#768794] hover:border-[#384754] hover:text-[#DCE4EA]'
@@ -3306,17 +3425,7 @@ const BottomTimelineDock: React.FC<{
               </div>
             </div>
 
-            <div className="relative mb-1 flex justify-between font-mono-telemetry text-[8.5px] text-[#60707D]">
-              <span>00:00</span>
-              <span>10:00</span>
-              <span>v1.0</span>
-              <span>20:00</span>
-              <span>v1.2</span>
-              <span>30:00</span>
-              <span>v2.0</span>
-            </div>
-
-            <div className="relative h-[16px] w-full rounded-[2px] border border-[#222C34] bg-[#0A0E12]">
+            <div className="relative h-[13px] w-full rounded-[2px] border border-[#222C34] bg-[#0A0E12]">
               <div
                 className="hud-sheen relative h-full overflow-hidden rounded-[1px] transition-all duration-500"
                 style={{
@@ -3324,9 +3433,6 @@ const BottomTimelineDock: React.FC<{
                   background: gateBlocked
                     ? 'linear-gradient(90deg, #E8A233 0%, #DC3C3C 100%)'
                     : 'linear-gradient(90deg, #E8A233 0%, #48C774 48%, #38D2E8 100%)',
-                  boxShadow: gateBlocked
-                    ? '0 0 12px rgba(220,60,60,0.45)'
-                    : '0 0 14px rgba(56,210,232,0.35)',
                 }}
               />
 
@@ -3346,7 +3452,7 @@ const BottomTimelineDock: React.FC<{
                     className="group absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
                   >
                     <span
-                      className={`block h-[22px] w-[2px] transition ${
+                      className={`block h-[17px] w-[2px] transition ${
                         isSel ? 'bg-white shadow-[0_0_8px_#FFFFFF]' : 'bg-[#6F818F]/70 group-hover:bg-[#38D2E8]'
                       }`}
                     />
@@ -3355,24 +3461,23 @@ const BottomTimelineDock: React.FC<{
               })}
             </div>
 
-            <div className="mt-1 flex items-center justify-between font-mono-telemetry text-[8.5px] text-[#60707D]">
-              <span>SOP Baseline ({VERSIONS[0].date})</span>
-              <span>AIS-184 DMS ({VERSIONS[1].date})</span>
+            <div className="mt-0.5 flex items-center justify-between font-mono-telemetry text-[8px] text-[#60707D]">
+              <span>SOP v1.0 ({VERSIONS[0].date})</span>
+              <span>AIS-184 v1.2 ({VERSIONS[1].date})</span>
               <span className="text-[#8EB0BE]">HEAD v2.0 ({VERSIONS[2].date})</span>
             </div>
           </div>
 
-          {/* RIGHT: Dual Compact SIL / HIL Progress Bars */}
-          <div className="space-y-2 border-t border-[#1E262D] pt-2 lg:border-l lg:border-t-0 lg:pl-3.5 lg:pt-0">
-            <div className="flex items-center justify-between text-[10.5px]">
-              <span className="font-medium text-[#C5D1DA]">SIL/HIL Testing Progress</span>
-              <span className="font-mono-telemetry text-[9.5px] text-[#7D8F9C]">
-                {ver.silPassed}/{ver.silTotal} · {hilPassed}/{ver.hilTotal}
+          <div className="space-y-1 border-t border-[#1E262D] pt-1.5 lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="font-medium text-[#C5D1DA]">Gate Coverage</span>
+              <span className="font-mono-telemetry text-[9px] text-[#7D8F9C]">
+                SIL {ver.silPassed}/{ver.silTotal} · HIL {hilPassed}/{ver.hilTotal}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="relative h-[12px] flex-1 overflow-hidden rounded-[2px] border border-[#222C34] bg-[#0A0E12]">
+              <div className="relative h-[10px] flex-1 overflow-hidden rounded-[2px] border border-[#222C34] bg-[#0A0E12]">
                 <div
                   className="hud-sheen relative h-full overflow-hidden transition-all duration-500"
                   style={{
@@ -3381,13 +3486,13 @@ const BottomTimelineDock: React.FC<{
                   }}
                 />
               </div>
-              <span className="w-10 text-right font-mono-telemetry text-[10px] font-semibold text-[#6EE7F7]">
+              <span className="w-9 text-right font-mono-telemetry text-[9.5px] font-semibold text-[#6EE7F7]">
                 {silPct}%
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="relative h-[16px] flex-1 overflow-hidden rounded-[2px] border border-[#222C34] bg-[#0A0E12]">
+              <div className="relative h-[13px] flex-1 overflow-hidden rounded-[2px] border border-[#222C34] bg-[#0A0E12]">
                 <div
                   className="hud-sheen relative flex h-full items-center justify-center overflow-hidden transition-all duration-500"
                   style={{
@@ -3395,18 +3500,15 @@ const BottomTimelineDock: React.FC<{
                     background: gateBlocked
                       ? 'linear-gradient(90deg, #B83232 0%, #DC3C3C 100%)'
                       : 'linear-gradient(90deg, #248F5C 0%, #34C77B 100%)',
-                    boxShadow: gateBlocked
-                      ? '0 0 10px rgba(220,60,60,0.45)'
-                      : '0 0 10px rgba(52,199,123,0.4)',
                   }}
                 >
-                  <span className="font-mono-telemetry text-[9px] font-bold tracking-wide text-[#06130D]">
+                  <span className="font-mono-telemetry text-[8.5px] font-bold tracking-wide text-[#06130D]">
                     {gateBlocked ? 'Blocked' : hilPct >= 99 ? 'Completed' : 'Running HIL'}
                   </span>
                 </div>
               </div>
               <span
-                className={`w-10 text-right font-mono-telemetry text-[10px] font-semibold ${
+                className={`w-9 text-right font-mono-telemetry text-[9.5px] font-semibold ${
                   gateBlocked ? 'text-[#F89A9A]' : 'text-[#6FE3A8]'
                 }`}
               >
@@ -3418,27 +3520,27 @@ const BottomTimelineDock: React.FC<{
       )}
     </div>
   );
-};
+});
 
 /* ========================================================================== */
-/*  RIGHT DOCK WIDGET 1 — Live ESP32 IMU Telemetry Dual-Channel Oscilloscope  */
+/*  RIGHT DOCK WIDGET 1 — Isolated 20 Hz Live ESP32 IMU Mini-Oscilloscope     */
 /* ========================================================================== */
 
 const TelemetryOscilloscopeWidget: React.FC<{
-  hil: ReturnType<typeof useLiveHilLoop>;
   onOpenCluster: () => void;
-}> = ({ hil, onOpenCluster }) => {
-  const { loop, simMode, setSimMode, serialStatus, connectSerial, disconnectSerial } = hil;
+}> = React.memo(({ onOpenCluster }) => {
+  const { loop } = useIsolatedHilLoop();
   const meta = SOURCE_META[loop.source];
   const samples = loop.history.slice(-64);
   const w = 280;
-  const h1 = 38;
-  const h2 = 28;
+  const h1 = 30;
+  const h2 = 22;
+  const maxVibScale = Math.max(0.35, ...samples.map((s) => s.vib));
 
   const imuPoints = samples
     .map((s, idx) => {
       const x = (idx / Math.max(1, samples.length - 1)) * w;
-      const y = h1 / 2 - clamp(s.imu, -1.2, 1.2) * (h1 * 0.36);
+      const y = h1 / 2 - clamp(s.imu, -1.2, 1.2) * (h1 * 0.38);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(' ');
@@ -3446,45 +3548,25 @@ const TelemetryOscilloscopeWidget: React.FC<{
   const vibPoints = samples
     .map((s, idx) => {
       const x = (idx / Math.max(1, samples.length - 1)) * w;
-      const norm = clamp(s.vib / 0.35, 0, 1);
-      const y = h2 - 4 - norm * (h2 - 8);
+      const norm = clamp(s.vib / maxVibScale, 0, 1);
+      const y = h2 - 3 - norm * (h2 - 6);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(' ');
 
   return (
     <section className="border-b border-[#1E262D]">
-      <div className="studio-dock-header flex h-[27px] items-center justify-between px-2.5 text-[11px] font-medium">
+      <div className="studio-dock-header flex h-[25px] items-center justify-between px-2.5 text-[10.5px] font-medium">
         <span className="truncate">Live ESP32 IMU Telemetry</span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => (serialStatus === 'connected' ? void disconnectSerial() : void connectSerial())}
-            title={serialStatus === 'connected' ? 'Disconnect ESP32 Serial' : 'Connect ESP32/IMU (Web Serial)'}
-            className={`rounded-[2px] border px-1.5 py-px font-mono-telemetry text-[8.5px] font-semibold transition ${
-              serialStatus === 'connected'
-                ? 'border-[#DC3C3C]/60 bg-[#2C1215] text-[#F89A9A]'
-                : 'border-[#34B87A]/45 bg-[#162C22] text-[#7BE5B1] hover:brightness-110'
-            }`}
-          >
-            {serialStatus === 'connected' ? 'UNPLUG' : 'USB'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSimMode((s) => !s)}
-            title="Toggle Simulated Hardware Mode"
-            className={`rounded-[2px] border px-1.5 py-px font-mono-telemetry text-[8.5px] font-semibold transition ${
-              simMode
-                ? 'border-[#38D2E8]/45 bg-[#12262F] text-[#7CE7F7]'
-                : 'border-[#2B353E] bg-[#0D1115] text-[#6B7A86]'
-            }`}
-          >
-            SIM
-          </button>
+        <div className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1 font-mono-telemetry text-[8.5px]" style={{ color: meta.dot }}>
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />
+            {meta.label}
+          </span>
           <button
             type="button"
             onClick={onOpenCluster}
-            title="Expand Full Virtual E-Cockpit Cluster HUD"
+            title="Open Full Live ESP32 HIL & Oracle View"
             className="p-0.5 text-[#7E8E9B] hover:text-[#38D2E8]"
           >
             <ExternalLink className="h-3 w-3" />
@@ -3492,23 +3574,19 @@ const TelemetryOscilloscopeWidget: React.FC<{
         </div>
       </div>
 
-      <div className="bg-[#0D1115] px-2.5 py-1.5">
-        <div className="mb-1 flex items-center justify-between font-mono-telemetry text-[8.5px] text-[#758694]">
-          <span>Accel / IMU X-Y-Z</span>
-          <span className="flex items-center gap-1" style={{ color: meta.dot }}>
-            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />
-            {meta.label}
+      <div className="bg-[#0D1115] px-2 py-1.5">
+        <div className="mb-0.5 flex items-center justify-between font-mono-telemetry text-[8.5px] text-[#758694]">
+          <span>Tilt / IMU</span>
+          <span className="text-[#8CECF9]">
+            P {loop.frame.pitch >= 0 ? '+' : ''}
+            {loop.frame.pitch.toFixed(1)}° · R {loop.frame.roll >= 0 ? '+' : ''}
+            {loop.frame.roll.toFixed(1)}°
           </span>
         </div>
 
-        <div className="rounded-[2px] border border-[#1B242B] bg-[#080C0F] p-1">
-          <svg viewBox={`0 0 ${w} ${h1}`} className="h-[36px] w-full overflow-visible">
-            {[9.5, 19, 28.5].map((gy) => (
-              <line key={gy} x1={0} y1={gy} x2={w} y2={gy} stroke="#172027" strokeWidth="0.7" />
-            ))}
-            {[56, 112, 168, 224].map((gx) => (
-              <line key={gx} x1={gx} y1={0} x2={gx} y2={h1} stroke="#172027" strokeWidth="0.7" />
-            ))}
+        <div className="rounded-[2px] border border-[#1B242B] bg-[#080C0F] p-0.5">
+          <svg viewBox={`0 0 ${w} ${h1}`} className="h-[28px] w-full overflow-visible">
+            <line x1={0} y1={15} x2={w} y2={15} stroke="#172027" strokeWidth="0.7" />
             {imuPoints && (
               <polyline
                 fill="none"
@@ -3522,17 +3600,15 @@ const TelemetryOscilloscopeWidget: React.FC<{
         </div>
 
         <div className="mb-0.5 mt-1 flex items-center justify-between font-mono-telemetry text-[8.5px] text-[#758694]">
-          <span>Vib / Road Noise</span>
+          <span>Vib / VBAT</span>
           <span className="text-[#E8C15A]">
             {loop.frame.vib.toFixed(3)}g · {loop.frame.vbat.toFixed(2)}V
           </span>
         </div>
 
-        <div className="rounded-[2px] border border-[#1B242B] bg-[#080C0F] p-1">
-          <svg viewBox={`0 0 ${w} ${h2}`} className="h-[26px] w-full overflow-visible">
-            {[9, 19].map((gy) => (
-              <line key={gy} x1={0} y1={gy} x2={w} y2={gy} stroke="#172027" strokeWidth="0.7" />
-            ))}
+        <div className="rounded-[2px] border border-[#1B242B] bg-[#080C0F] p-0.5">
+          <svg viewBox={`0 0 ${w} ${h2}`} className="h-[20px] w-full overflow-visible">
+            <line x1={0} y1={11} x2={w} y2={11} stroke="#172027" strokeWidth="0.7" />
             {vibPoints && (
               <polyline
                 fill="none"
@@ -3547,17 +3623,17 @@ const TelemetryOscilloscopeWidget: React.FC<{
       </div>
     </section>
   );
-};
+});
 
 /* ========================================================================== */
-/*  RIGHT DOCK WIDGET 2 — Software Change Explorer (Exact Video Bars)         */
+/*  RIGHT DOCK WIDGET 2 — Software Change Explorer (Memoized)                 */
 /* ========================================================================== */
 
 const SoftwareChangeExplorer: React.FC<{
   focus: FocusKey;
   vehicleProfile: VehicleProfile;
   onSelect: (key: FocusKey) => void;
-}> = ({ focus, vehicleProfile, onSelect }) => {
+}> = React.memo(({ focus, vehicleProfile, onSelect }) => {
   const activeGroup = useMemo(() => {
     if (focus.startsWith('group:')) {
       const gid = focus.slice(6) as GroupId;
@@ -3593,19 +3669,12 @@ const SoftwareChangeExplorer: React.FC<{
 
   return (
     <section className="border-b border-[#1E262D]">
-      <div className="studio-dock-header flex h-[27px] items-center justify-between px-2.5 text-[11px] font-medium">
+      <div className="studio-dock-header flex h-[25px] items-center justify-between px-2.5 text-[10.5px] font-medium">
         <span>Software Change Explorer</span>
         <span className="font-mono-telemetry text-[9px] text-[#7D8F9C]">{activeLeaf.canId}</span>
       </div>
 
-      <div className="space-y-1.5 bg-[#101519] p-2">
-        <div className="text-[10px] leading-snug text-[#96A5B1]">
-          <div className="text-[#788894]">Selected Component:</div>
-          <div className="font-medium text-[#DCE5EC]">
-            {activeGroup.label} — Software Comparison (Variant A v1.0 vs Variant B v2.0)
-          </div>
-        </div>
-
+      <div className="space-y-1 bg-[#101519] p-2">
         <div className="space-y-1">
           {explorerItems.map((leaf) => {
             const st = TAG_STYLE[leaf.tag];
@@ -3615,16 +3684,16 @@ const SoftwareChangeExplorer: React.FC<{
                 key={leaf.id}
                 type="button"
                 onClick={() => onSelect(leaf.id)}
-                className={`flex w-full items-center justify-between rounded-[2px] border border-transparent border-l-[3px] px-2 py-1 text-left text-[10.5px] font-medium transition ${st.barBg} ${st.text} ${
+                className={`flex w-full items-center justify-between rounded-[2px] border border-transparent border-l-[3px] px-2 py-0.5 text-left text-[10px] font-medium transition ${st.barBg} ${st.text} ${
                   isSel ? 'ring-1 ring-white/25' : ''
                 }`}
                 style={{ borderLeftColor: st.barBorder }}
               >
                 <span className="truncate">
-                  <span className="font-mono-telemetry text-[9.5px] font-bold">[{leaf.tag}]</span>{' '}
+                  <span className="font-mono-telemetry text-[9px] font-bold">[{st.short}]</span>{' '}
                   {leaf.label}
                 </span>
-                <span className="ml-1 shrink-0 font-mono-telemetry text-[9px] opacity-75">
+                <span className="ml-1 shrink-0 font-mono-telemetry text-[8.5px] opacity-80">
                   {leaf.version}
                 </span>
               </button>
@@ -3632,24 +3701,18 @@ const SoftwareChangeExplorer: React.FC<{
           })}
         </div>
 
-        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-[2px] border border-[#1E272F] bg-[#0B0F13] px-2 py-1 font-mono-telemetry text-[9px] text-[#7E8F9C]">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-[2px] border border-[#1E272F] bg-[#0B0F13] px-2 py-1 font-mono-telemetry text-[8.5px] text-[#7E8F9C]">
           <div className="truncate">
             ECU: <span className="text-[#CBD6DE]">{activeLeaf.ecu}</span>
           </div>
           <div className="truncate text-right">
             ASIL: <span className="text-[#38D2E8]">{ecu && ecu.active ? ecu.asil : activeLeaf.asil}</span>
           </div>
-          <div className="truncate">
-            SHA: <span className="text-[#9CB0BE]">{activeLeaf.sha}…</span>
-          </div>
-          <div className="truncate text-right">
-            CH: <span className="text-[#E8A233]">Oracle-{activeLeaf.channel}</span>
-          </div>
         </div>
       </div>
     </section>
   );
-};
+});
 
 /* ========================================================================== */
 /*  RIGHT DOCK WIDGET 3 — Cross-Modal Oracle (180° Arc Gauge + Exact Logic)   */
@@ -3661,10 +3724,21 @@ const OracleConsole: React.FC<{
   highVibOrTiltAlert: boolean;
   runId: number;
   history: RunRecord[];
+  expandedChannels?: boolean;
   onPhase: (p: TracePhase) => void;
   onComplete: (t: OracleTrace, runId: number) => void;
-}> = ({ trace, faults, highVibOrTiltAlert, runId, history, onPhase, onComplete }) => {
-  const [showDetails, setShowDetails] = useState(false);
+}> = React.memo(({
+  trace,
+  faults,
+  highVibOrTiltAlert,
+  runId,
+  history,
+  expandedChannels = false,
+  onPhase,
+  onComplete,
+}) => {
+  const [manualToggle, setManualToggle] = useState<boolean | null>(null);
+  const showDetails = manualToggle ?? expandedChannels;
   const currentRunKey = `${trace.key}:${runId}`;
   const [progress, setProgress] = useState<{ runKey: string; elapsed10: number; done: boolean }>({
     runKey: currentRunKey,
@@ -3733,7 +3807,7 @@ const OracleConsole: React.FC<{
         crimsonAlert ? 'bg-[#180C0F]' : 'bg-[#101519]'
       }`}
     >
-      <div className="studio-dock-header flex h-[27px] items-center justify-between px-2.5 text-[11px] font-medium">
+      <div className="studio-dock-header flex h-[25px] items-center justify-between px-2.5 text-[10.5px] font-medium">
         <span className="flex items-center gap-1.5">
           <span>Cross-Modal Oracle</span>
           {crimsonAlert && (
@@ -3744,7 +3818,7 @@ const OracleConsole: React.FC<{
         </span>
         <button
           type="button"
-          onClick={() => setShowDetails((v) => !v)}
+          onClick={() => setManualToggle((prev) => !(prev ?? expandedChannels))}
           className="font-mono-telemetry text-[9px] text-[#7D8F9C] hover:text-[#38D2E8]"
         >
           {showDetails ? 'Compact' : 'A→B→C'}
@@ -3753,7 +3827,7 @@ const OracleConsole: React.FC<{
 
       <div className="px-2.5 py-1.5">
         <div className="relative mx-auto flex flex-col items-center">
-          <svg viewBox="0 0 200 102" className="h-[80px] w-[195px]">
+          <svg viewBox="0 0 200 100" className="h-[68px] w-[182px]">
             <path
               d={arcPath(100, 88, 68, -90, 90)}
               fill="none"
@@ -3786,7 +3860,7 @@ const OracleConsole: React.FC<{
               x={100}
               y={70}
               textAnchor="middle"
-              fontSize={22}
+              fontSize={21}
               fontWeight={700}
               fill={crimsonAlert ? '#F89A9A' : '#EEF5FA'}
               fontFamily="JetBrains Mono, monospace"
@@ -3818,13 +3892,13 @@ const OracleConsole: React.FC<{
         </div>
 
         <div className="mt-0.5">
-          <div className="mb-1 flex items-center justify-between font-mono-telemetry text-[8.5px] text-[#7A8C99]">
+          <div className="mb-0.5 flex items-center justify-between font-mono-telemetry text-[8.5px] text-[#7A8C99]">
             <span>A→B→C · CRC32 {hex(trace.roiCrc, 8)}</span>
             <span className={margin10 < 0 ? 'font-bold text-[#F89A9A]' : 'text-[#6CE3A7]'}>
               {margin10 >= 0 ? `+${fmt10(margin10)}ms` : `-${fmt10(Math.abs(margin10))}ms`}
             </span>
           </div>
-          <div className="relative h-3 overflow-hidden rounded-[2px] border border-[#222C34] bg-[#070B0E]">
+          <div className="relative h-2.5 overflow-hidden rounded-[2px] border border-[#222C34] bg-[#070B0E]">
             <div
               className="pointer-events-none absolute inset-y-0 right-0"
               style={{
@@ -3858,7 +3932,7 @@ const OracleConsole: React.FC<{
         </div>
 
         {showDetails && (
-          <div className="mt-2 space-y-1 border-t border-[#1D252C] pt-2">
+          <div className="mt-1.5 space-y-1 border-t border-[#1D252C] pt-1.5">
             {segs.map((s) => {
               const segElapsed = clamp(elapsed10 - s.start, 0, s.ms10);
               const stressed = (s.key === 'B' && faults.can) || (s.key === 'C' && faults.ffi);
@@ -3866,7 +3940,7 @@ const OracleConsole: React.FC<{
               return (
                 <div
                   key={s.key}
-                  className="rounded-[2px] border border-[#1E272E] bg-[#0B0F13] px-2 py-1 font-mono-telemetry text-[9px]"
+                  className="rounded-[2px] border border-[#1E272E] bg-[#0B0F13] px-2 py-0.5 font-mono-telemetry text-[8.5px]"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-[#D6E1E8]">
@@ -3883,14 +3957,14 @@ const OracleConsole: React.FC<{
               );
             })}
 
-            <div className="flex items-center gap-1.5 rounded-[2px] border border-[#38D2E8]/30 bg-[#0D1E25] px-2 py-1 text-[9px] text-[#8CECF9]">
+            <div className="flex items-center gap-1.5 rounded-[2px] border border-[#38D2E8]/30 bg-[#0D1E25] px-2 py-0.5 text-[8.5px] text-[#8CECF9]">
               <Lock className="h-3 w-3 shrink-0" />
               <span className="truncate">100% Deterministic OpenCV/CRC Oracle</span>
             </div>
 
             {history.length > 0 && (
-              <div className="space-y-0.5 pt-1 font-mono-telemetry text-[8.5px] text-[#7A8C99]">
-                {history.slice(0, 3).map((r) => (
+              <div className="space-y-0.5 pt-0.5 font-mono-telemetry text-[8px] text-[#7A8C99]">
+                {history.slice(0, 2).map((r) => (
                   <div key={r.id} className="flex items-center justify-between gap-1">
                     <span className="truncate">
                       #{r.id} {r.vehicle === 'suv' ? 'SUV' : 'TRC'} {r.faultsLabel}
@@ -3907,10 +3981,10 @@ const OracleConsole: React.FC<{
       </div>
     </section>
   );
-};
+});
 
 /* ========================================================================== */
-/*  RIGHT DOCK WIDGET 4 — Testing Impact Panel + Fault Injector               */
+/*  RIGHT DOCK WIDGET 4 — Testing Impact Panel + Fault Injector (Memoized)    */
 /* ========================================================================== */
 
 const TestingImpactFaultPanel: React.FC<{
@@ -3920,143 +3994,125 @@ const TestingImpactFaultPanel: React.FC<{
   heat: number;
   onHeatChange: (v: number) => void;
   onToggleFault: (id: FaultId) => void;
-}> = ({ faults, highVibOrTiltAlert, trace, heat, onHeatChange, onToggleFault }) => {
+  compactGrid?: boolean;
+}> = React.memo(({
+  faults,
+  highVibOrTiltAlert,
+  trace,
+  heat,
+  onHeatChange,
+  onToggleFault,
+  compactGrid = false,
+}) => {
   const armed = FAULT_ORDER.filter((f) => faults[f]).length;
   const hasHazard = armed > 0 || highVibOrTiltAlert || !trace.pass;
 
   return (
     <section className="border-b border-[#1E262D] bg-[#101519]">
-      <div className="studio-dock-header flex h-[27px] items-center justify-between px-2.5 text-[11px] font-medium">
+      <div className="studio-dock-header flex h-[25px] items-center justify-between px-2.5 text-[10.5px] font-medium">
         <span className="flex items-center gap-1.5">
-          <span>Testing Impact Panel</span>
+          <span>Fault Injector &amp; Impact</span>
           {armed > 0 && (
             <span className="rounded-[2px] bg-[#DC3C3C]/25 px-1 font-mono-telemetry text-[8.5px] text-[#F89A9A]">
               {armed}/4
             </span>
           )}
         </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={heat > 0}
-            onClick={() => onHeatChange(heat > 0 ? 0 : 88)}
-            title="Toggle Thermal Heatmap Overlay"
-            className={`relative h-3.5 w-6.5 rounded-full transition-colors ${
-              heat > 0 ? 'bg-[#38D2E8]' : 'bg-[#2B353F]'
+        <button
+          type="button"
+          role="switch"
+          aria-checked={heat > 0}
+          onClick={() => onHeatChange(heat > 0 ? 0 : 88)}
+          title="Toggle Thermal Heatmap Overlay"
+          className={`relative h-3.5 w-6.5 rounded-full transition-colors ${
+            heat > 0 ? 'bg-[#38D2E8]' : 'bg-[#2B353F]'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${
+              heat > 0 ? 'left-3.5' : 'left-0.5'
             }`}
-          >
-            <span
-              className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${
-                heat > 0 ? 'left-3.5' : 'left-0.5'
-              }`}
-            />
-          </button>
-          <X className="h-3 w-3 text-[#657582]" />
-        </div>
+          />
+        </button>
       </div>
 
       <div className="space-y-1.5 p-2">
         {hasHazard ? (
-          <div className="hud-crimson-alert flex items-start gap-2 rounded-[2px] border border-[#B83232] bg-[#2D1114] px-2.5 py-1.5 text-[10px] leading-snug text-[#F9C6C6]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+          <div className="hud-crimson-alert flex items-start gap-1.5 rounded-[2px] border border-[#B83232] bg-[#2D1114] px-2 py-1 text-[9.5px] leading-snug text-[#F9C6C6]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EF4444]" />
             <div>
               <span className="font-bold text-[#FCA5A5]">CRITICAL:</span>{' '}
               {!trace.pass
                 ? `Hard FFI Latency Breach (${fmt10(trace.total10)}ms > 100ms) on ${trace.faultsLabel}`
                 : highVibOrTiltAlert
                   ? 'HIGH VIBRATION / TILT ALERT on ESP32 IMU 0x185'
-                  : `Active HIL Stress Injection Detected (${trace.faultsLabel})`}
+                  : `Active HIL Stress Injection (${trace.faultsLabel})`}
             </div>
           </div>
         ) : (
-          <div className="space-y-1">
-            <div className="flex items-center justify-between rounded-[2px] border border-[#244535] bg-[#162920] px-2 py-1 text-[10px]">
-              <span className="flex items-center gap-1.5 text-[#D2ECDE]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#34C77B]" />
-                SIL Validation
+          <div className="grid grid-cols-2 gap-1">
+            <div className="flex items-center justify-between rounded-[2px] border border-[#244535] bg-[#162920] px-1.5 py-0.5 text-[9px]">
+              <span className="flex items-center gap-1 text-[#D2ECDE]">
+                <CheckCircle2 className="h-3 w-3 text-[#34C77B]" />
+                SIL Gate
               </span>
-              <span className="font-mono-telemetry text-[9.5px] font-bold text-[#4ADE80]">
-                PASSED
-              </span>
+              <span className="font-mono-telemetry font-bold text-[#4ADE80]">PASS</span>
             </div>
-            <div className="flex items-center justify-between rounded-[2px] border border-[#244535] bg-[#162920] px-2 py-1 text-[10px]">
-              <span className="flex items-center gap-1.5 text-[#D2ECDE]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#34C77B]" />
-                HIL Validation
+            <div className="flex items-center justify-between rounded-[2px] border border-[#244535] bg-[#162920] px-1.5 py-0.5 text-[9px]">
+              <span className="flex items-center gap-1 text-[#D2ECDE]">
+                <ShieldCheck className="h-3 w-3 text-[#34C77B]" />
+                {trace.replayHash}
               </span>
-              <span className="font-mono-telemetry text-[9.5px] font-bold text-[#4ADE80]">
-                PASSED
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-[2px] border border-[#34B87A]/45 bg-[#122620] px-2 py-1 text-[9.5px]">
-              <span className="flex items-center gap-1.5 text-[#8BE8BA]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#34C77B]" />
-                <span className="truncate font-mono-telemetry">
-                  SHA-256 Pack: {trace.replayHash}
-                </span>
-              </span>
-              <span className="font-mono-telemetry text-[8.5px] font-bold text-[#34C77B]">
-                VERIFIED
-              </span>
+              <span className="font-mono-telemetry font-bold text-[#4ADE80]">OK</span>
             </div>
           </div>
         )}
 
         {/* Interactive Fault Injector Controls */}
-        <div className="pt-0.5">
-          <div className="mb-1 flex items-center justify-between font-mono-telemetry text-[8.5px] uppercase tracking-wider text-[#6D7D8A]">
-            <span className="flex items-center gap-1">
-              <Flame className="h-3 w-3 text-[#E8A233]" />
-              Fault Injector
-            </span>
-            <span>{armed}/4 ARMED</span>
-          </div>
-          <div className="space-y-1">
-            {FAULTS.map((fd) => {
-              const Icon = fd.icon;
-              const on = faults[fd.id];
-              return (
-                <button
-                  key={fd.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onToggleFault(fd.id)}
-                  title={fd.effect}
-                  className={`flex w-full items-center gap-1.5 rounded-[2px] border px-2 py-1 text-left text-[10px] transition ${
-                    on
-                      ? 'border-[#DC3C3C]/80 bg-[#2C1215] text-[#FCE0E0]'
-                      : 'border-[#1E272E] bg-[#0B0F13] text-[#9BAAB6] hover:border-[#344350] hover:text-[#E5EFF6]'
+        <div className={compactGrid ? 'grid grid-cols-2 gap-1' : 'space-y-1'}>
+          {FAULTS.map((fd) => {
+            const Icon = fd.icon;
+            const on = faults[fd.id];
+            return (
+              <button
+                key={fd.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onToggleFault(fd.id)}
+                title={fd.effect}
+                className={`flex w-full items-center gap-1.5 rounded-[2px] border px-2 py-1 text-left text-[9.5px] transition ${
+                  on
+                    ? 'border-[#DC3C3C]/80 bg-[#2C1215] text-[#FCE0E0]'
+                    : 'border-[#1E272E] bg-[#0B0F13] text-[#9BAAB6] hover:border-[#344350] hover:text-[#E5EFF6]'
+                }`}
+              >
+                <Icon className={`h-3 w-3 shrink-0 ${on ? 'text-[#F87171]' : 'text-[#667784]'}`} />
+                <span className="min-w-0 flex-1 truncate">{fd.shortLabel}</span>
+                <span
+                  className={`shrink-0 rounded-[1px] px-1 font-mono-telemetry text-[7.5px] font-bold ${
+                    on ? 'bg-[#DC3C3C] text-white' : 'bg-[#1A2229] text-[#667683]'
                   }`}
                 >
-                  <Icon className={`h-3 w-3 shrink-0 ${on ? 'text-[#F87171]' : 'text-[#667784]'}`} />
-                  <span className="min-w-0 flex-1 truncate">{fd.shortLabel}</span>
-                  <span
-                    className={`shrink-0 rounded-[1px] px-1 font-mono-telemetry text-[8px] font-bold ${
-                      on ? 'bg-[#DC3C3C] text-white' : 'bg-[#1A2229] text-[#667683]'
-                    }`}
-                  >
-                    {on ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {on ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
   );
-};
+});
 
 /* ========================================================================== */
-/*  RIGHT DOCK WIDGET 5 — 150% Variant DNA Change-Impact Graph                */
+/*  RIGHT DOCK WIDGET 5 — 150% Variant DNA Change-Impact Graph (Memoized)     */
 /* ========================================================================== */
 
 const MiniVariantDnaGraph: React.FC<{
   focus: FocusKey;
   faults: FaultState;
   onOpenVarTrace?: () => void;
-}> = ({ focus, faults, onOpenVarTrace }) => {
+}> = React.memo(({ focus, faults, onOpenVarTrace }) => {
   const leaf = focus.startsWith('group:')
     ? BRANCH_TREE.find((g) => `group:${g.id}` === focus)?.children[0] ?? LEAF_BY_ID.dms
     : LEAF_BY_ID[focus as LeafId];
@@ -4065,8 +4121,8 @@ const MiniVariantDnaGraph: React.FC<{
 
   return (
     <section className="bg-[#101519]">
-      <div className="studio-dock-header flex h-[27px] items-center justify-between px-2.5 text-[11px] font-medium">
-        <span className="truncate">150% Variant DNA Change-Impact Graph</span>
+      <div className="studio-dock-header flex h-[25px] items-center justify-between px-2.5 text-[10.5px] font-medium">
+        <span className="truncate">150% Variant DNA Change-Impact</span>
         <button
           type="button"
           onClick={onOpenVarTrace}
@@ -4077,8 +4133,8 @@ const MiniVariantDnaGraph: React.FC<{
         </button>
       </div>
 
-      <div className="bg-[#0B0F13] p-2">
-        <svg viewBox="0 0 280 116" className="h-[102px] w-full">
+      <div className="bg-[#0B0F13] px-2 py-1.5">
+        <svg viewBox="0 0 280 116" className="h-[80px] w-full">
           <defs>
             <marker id="vt-arrow-amber" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill={topAccent} />
@@ -4130,10 +4186,10 @@ const MiniVariantDnaGraph: React.FC<{
       </div>
     </section>
   );
-};
+});
 
 /* ========================================================================== */
-/*  Root Module (All Logic Preserved 100% + Video Studio HUD)                 */
+/*  Root Module (All Logic Preserved 100% + 1080p Stage-Ready Layout)         */
 /* ========================================================================== */
 
 interface DigitalTwinHILProps {
@@ -4167,6 +4223,12 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
   const esp32 = esp32Prop ?? hilCtx?.esp32;
   const controlledSimMode = simModeProp ?? hilCtx?.simMode;
   const onControlledSimModeChange = onSimModeChangeProp ?? hilCtx?.setSimMode;
+  const sidebarSlot = hilCtx?.sidebarSlot ?? null;
+
+  // Preload all 4 SUV & Tractor CAD + Thermal PNGs immediately on mount
+  useEffect(() => {
+    preloadVehicleAssets(() => {});
+  }, []);
 
   const [vehicle, setVehicle] = useState<VehicleKind>(() => vehicleForProfile(profile.id) ?? 'suv');
   const [syncedProfileId, setSyncedProfileId] = useState(profile.id);
@@ -4174,6 +4236,7 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
   const [morphKey, setMorphKey] = useState(0);
   const [centerMode, setCenterMode] = useState<CenterViewMode>('cad');
   const [highVibOrTiltAlert, setHighVibOrTiltAlert] = useState(false);
+  const [imuHotspotActive, setImuHotspotActive] = useState(false);
 
   if (syncedProfileId !== profile.id) {
     setSyncedProfileId(profile.id);
@@ -4208,7 +4271,10 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
   const focusLeaves = useMemo(() => new Set(leavesForFocus(focus)), [focus]);
   const primaryLeaf = focus.startsWith('group:') ? null : (focus as LeafId);
   const cfg = STAGES[vehicle];
-  const vehicleProfile = VEHICLE_PROFILES.find((p) => p.id === cfg.profileId) ?? profile;
+  const vehicleProfile = useMemo(
+    () => VEHICLE_PROFILES.find((p) => p.id === cfg.profileId) ?? profile,
+    [cfg.profileId, profile],
+  );
   const trace = useMemo(
     () => computeTrace(vehicle, faults, highVibOrTiltAlert),
     [vehicle, faults, highVibOrTiltAlert],
@@ -4226,40 +4292,28 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
     if (active) setRunId((r) => r + 1);
   }, []);
 
-  const hil = useLiveHilLoop({
-    vehicle,
-    nominalV: vehicleProfile.voltageRail.nominalV,
-    rollLimit: cfg.rollLimitDeg,
-    crankEpoch,
-    crankOn: faults.crank,
-    hilStatus,
-    seed: telemetry,
-    esp32,
-    controlledSimMode,
-    onControlledSimModeChange,
-    onHwAlertChange: handleHwAlertChange,
-  });
+  const handleImuHotspotChange = useCallback((active: boolean) => {
+    setImuHotspotActive(active);
+  }, []);
 
-  const imuHotspotActive =
-    Boolean(esp32?.isLive) &&
-    (Math.abs(hil.loop.frame.pitch) >= TILT_HIGHLIGHT_DEG ||
-      Math.abs(hil.loop.frame.roll) >= TILT_HIGHLIGHT_DEG ||
-      hil.loop.frame.vib > SHAKE_ALERT_THRESHOLD);
+  const handleVehicle = useCallback(
+    (v: VehicleKind) => {
+      setVehicle((prev) => {
+        if (v === prev) return prev;
+        setMorphKey((k) => k + 1);
+        setZoomLocked(false);
+        setCameraHover(null);
+        setRunId((r) => r + 1);
+        onProfileChange?.(STAGES[v].profileId);
+        return v;
+      });
+    },
+    [onProfileChange],
+  );
 
-  const handleVehicle = (v: VehicleKind) => {
-    if (v === vehicle) return;
-    setVehicle(v);
-    setMorphKey((k) => k + 1);
-    setZoomLocked(false);
-    setCameraHover(null);
-    setRunId((r) => r + 1);
-    onProfileChange?.(STAGES[v].profileId);
-  };
-
-  const toggleFault = useCallback(
-    (id: FaultId) => {
-      const nextOn = !faults[id];
-      setFaults((prev) => ({ ...prev, [id]: nextOn }));
+  const toggleFault = useCallback((id: FaultId) => {
+    setFaults((prev) => {
+      const nextOn = !prev[id];
       if (id === 'crank') setCrankEpoch(nextOn ? performance.now() : null);
       setRunId((r) => r + 1);
       const leaf = FAULTS.find((f) => f.id === id)?.leaf;
@@ -4267,16 +4321,16 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
         setSelected(leaf);
         setZoomLocked(true);
       }
-    },
-    [faults],
-  );
+      return { ...prev, [id]: nextOn };
+    });
+  }, []);
 
-  const clearFaults = () => {
+  const clearFaults = useCallback(() => {
     setFaults(NO_FAULTS);
     setCrankEpoch(null);
     setZoomLocked(false);
     setRunId((r) => r + 1);
-  };
+  }, []);
 
   const handleComplete = useCallback((t: OracleTrace, id: number) => {
     setCompleted((prev) =>
@@ -4296,18 +4350,23 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
     );
   }, []);
 
-  const handleTreeHover = (key: FocusKey | null) => {
+  const handleToggleGroup = useCallback((id: GroupId) => {
+    setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  }, []);
+
+  const handleTreeHover = useCallback((key: FocusKey | null) => {
     setHovered(key);
     setCameraHover(key);
-  };
+  }, []);
 
-  const handleSelect = (key: FocusKey) => {
-    if (zoomLocked && selected === key) {
-      setZoomLocked(false);
-      return;
-    }
-    setSelected(key);
-    setZoomLocked(true);
+  const handleSelect = useCallback((key: FocusKey) => {
+    setSelected((prevSelected) => {
+      setZoomLocked((prevLocked) => {
+        if (prevLocked && prevSelected === key) return false;
+        return true;
+      });
+      return key;
+    });
     if (key.startsWith('group:')) {
       const gid = key.slice(6) as GroupId;
       setExpanded((e) => ({ ...e, [gid]: true }));
@@ -4315,134 +4374,234 @@ export const DigitalTwinHIL: React.FC<DigitalTwinHILProps> = ({
       const gid = BRANCH_TREE.find((g) => g.children.some((c) => c.id === key))?.id;
       if (gid) setExpanded((e) => ({ ...e, [gid]: true }));
     }
-  };
+  }, []);
+
+  const handleToggleAutoZoom = useCallback(() => {
+    setAutoZoom((z) => !z);
+  }, []);
+
+  const handleResetZoom = useCallback(() => {
+    setZoomLocked(false);
+    setCameraHover(null);
+  }, []);
+
+  const handleOpenCluster = useCallback(() => {
+    setCenterMode('cluster');
+  }, []);
+
+  const handleOpenVarTrace = useCallback(() => {
+    onNavigateTab?.('vartrace-dna');
+  }, [onNavigateTab]);
+
+  const dockElement = (
+    <LeftStudioDock
+      vehicle={vehicle}
+      onVehicleChange={handleVehicle}
+      vehicleProfile={vehicleProfile}
+      onProfileChange={onProfileChange}
+      version={version}
+      onVersionSelect={setVersion}
+      expanded={expanded}
+      onToggleGroup={handleToggleGroup}
+      focusLeaves={focusLeaves}
+      focus={focus}
+      selected={selected}
+      onHover={handleTreeHover}
+      onSelect={handleSelect}
+    />
+  );
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto bg-[#06090C] lg:flex-row lg:overflow-hidden">
-      {/* LEFT DOCK: Vehicle Variants + Software Branch Hierarchy */}
-      {leftDockOpen && (
-        <LeftStudioDock
-          vehicle={vehicle}
-          onVehicleChange={handleVehicle}
-          vehicleProfile={vehicleProfile}
-          onProfileChange={onProfileChange}
-          version={version}
-          onVersionSelect={setVersion}
-          expanded={expanded}
-          onToggleGroup={(id) => setExpanded((e) => ({ ...e, [id]: !e[id] }))}
-          focusLeaves={focusLeaves}
-          focus={focus}
-          selected={selected}
-          onHover={handleTreeHover}
-          onSelect={handleSelect}
-        />
-      )}
+    <LiveHilTelemetryBoundary
+      vehicle={vehicle}
+      nominalV={vehicleProfile.voltageRail.nominalV}
+      rollLimit={cfg.rollLimitDeg}
+      crankEpoch={crankEpoch}
+      crankOn={faults.crank}
+      hilStatus={hilStatus}
+      seed={telemetry}
+      esp32={esp32}
+      controlledSimMode={controlledSimMode}
+      onControlledSimModeChange={onControlledSimModeChange}
+      onHwAlertChange={handleHwAlertChange}
+      onImuHotspotChange={handleImuHotspotChange}
+    >
+      {/* Portal Software Branch Hierarchy below pinned 4 tabs in App's Left Sidebar */}
+      {leftDockOpen && sidebarSlot ? createPortal(dockElement, sidebarSlot) : null}
 
-      {/* CENTER STACK: Full 3D CAD/Thermal Studio Viewport + Bottom Software Version Timeline */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <CadStudioViewport
-          uid={uid}
-          cfg={cfg}
-          vehicle={vehicle}
-          morphKey={morphKey}
-          onVehicleChange={handleVehicle}
-          focusLeaves={focusLeaves}
-          primaryLeaf={primaryLeaf}
-          cameraFocus={cameraFocus}
-          autoZoom={autoZoom}
-          zoomLocked={zoomLocked}
-          onToggleAutoZoom={() => setAutoZoom((z) => !z)}
-          onResetZoom={() => {
-            setZoomLocked(false);
-            setCameraHover(null);
-          }}
-          onHoverCamera={setCameraHover}
-          faults={faults}
-          highVibOrTiltAlert={highVibOrTiltAlert}
-          imuHotspotActive={imuHotspotActive}
-          phase={phase}
-          tracePass={trace.pass}
-          heat={heat}
-          onHeatChange={setHeat}
-          onHover={setHovered}
-          onSelect={handleSelect}
-          vehicleProfile={vehicleProfile}
+      <div className="flex h-full w-full flex-col overflow-y-auto bg-[#06090C] lg:overflow-hidden">
+        {/* Top Tab 1 Bar: 2-Mode Toggle + Connect ESP32 + 1-Line Live Serial Rx Strip */}
+        <LiveSerialRxToolbar
           centerMode={centerMode}
           onCenterModeChange={setCenterMode}
-          hil={hil}
-          safetyTelltale={safetyTelltale}
         />
 
-        <BottomTimelineDock
-          selected={version}
-          onSelect={setVersion}
-          completed={completed}
-        />
+        {/* Mobile / Standalone fallback if App sidebar slot is unavailable */}
+        {leftDockOpen && !sidebarSlot && (
+          <div className="border-b border-[#1F272E] lg:hidden">{dockElement}</div>
+        )}
+
+        {/* Active Mode Body (1080p Single-Screen Fit) */}
+        {centerMode === 'cad' ? (
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row lg:overflow-hidden">
+            {/* CENTER: 3D CAD/Thermal Twin + Compact Version Timeline */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <CadStudioViewport
+                uid={uid}
+                cfg={cfg}
+                vehicle={vehicle}
+                morphKey={morphKey}
+                onVehicleChange={handleVehicle}
+                focusLeaves={focusLeaves}
+                primaryLeaf={primaryLeaf}
+                cameraFocus={cameraFocus}
+                autoZoom={autoZoom}
+                zoomLocked={zoomLocked}
+                onToggleAutoZoom={handleToggleAutoZoom}
+                onResetZoom={handleResetZoom}
+                onHoverCamera={setCameraHover}
+                faults={faults}
+                highVibOrTiltAlert={highVibOrTiltAlert}
+                imuHotspotActive={imuHotspotActive}
+                phase={phase}
+                tracePass={trace.pass}
+                heat={heat}
+                onHeatChange={setHeat}
+                onHover={setHovered}
+                onSelect={handleSelect}
+                vehicleProfile={vehicleProfile}
+              />
+
+              <BottomTimelineDock
+                selected={version}
+                onSelect={setVersion}
+                completed={completed}
+              />
+            </div>
+
+            {/* RIGHT INSPECTOR DOCK (Tightened for 1080p) */}
+            <aside className="flex w-full shrink-0 flex-col border-t border-[#1F272E] bg-[#101519] lg:h-full lg:w-[308px] lg:border-l lg:border-t-0 xl:w-[330px]">
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <TelemetryOscilloscopeWidget onOpenCluster={handleOpenCluster} />
+                <OracleConsole
+                  trace={trace}
+                  faults={faults}
+                  highVibOrTiltAlert={highVibOrTiltAlert}
+                  runId={runId}
+                  history={completed}
+                  onPhase={setPhase}
+                  onComplete={handleComplete}
+                />
+                <TestingImpactFaultPanel
+                  faults={faults}
+                  highVibOrTiltAlert={highVibOrTiltAlert}
+                  trace={trace}
+                  heat={heat}
+                  onHeatChange={setHeat}
+                  onToggleFault={toggleFault}
+                  compactGrid
+                />
+                <SoftwareChangeExplorer
+                  focus={focus}
+                  vehicleProfile={vehicleProfile}
+                  onSelect={handleSelect}
+                />
+                <MiniVariantDnaGraph
+                  focus={focus}
+                  faults={faults}
+                  onOpenVarTrace={handleOpenVarTrace}
+                />
+              </div>
+
+              <div className="flex h-[32px] shrink-0 items-center gap-1.5 border-t border-[#1F272E] bg-[#0D1115] px-2.5">
+                <span
+                  title="100% Deterministic OpenCV/CRC Oracle — Zero LLM in Verdict Path"
+                  className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[2px] border border-[#222B33] bg-[#12181D] text-[#7D8F9C]"
+                >
+                  <Info className="h-3 w-3" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRunId((r) => r + 1)}
+                  className="studio-btn inline-flex h-[22px] flex-1 items-center justify-center gap-1 text-[10px] font-medium"
+                >
+                  <Play className="h-3 w-3 text-[#38D2E8]" />
+                  <span>Re-run Trace</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={clearFaults}
+                  className="studio-btn inline-flex h-[22px] flex-1 items-center justify-center gap-1 text-[10px] font-medium"
+                >
+                  <RotateCcw className="h-3 w-3 text-[#8EA0AD]" />
+                  <span>Reset</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+        ) : (
+          /* MODE 2: Live ESP32 HIL & Oracle — Full 1080p Stage View (Zero Bottom Cutoff) */
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row lg:overflow-hidden">
+            <VirtualClusterStage
+              uid={uid}
+              vehicle={vehicle}
+              cfg={cfg}
+              faults={faults}
+              highVibOrTiltAlert={highVibOrTiltAlert}
+              safetyTelltale={safetyTelltale}
+            />
+
+            <aside className="flex w-full shrink-0 flex-col border-t border-[#1F272E] bg-[#101519] lg:h-full lg:w-[336px] lg:border-l lg:border-t-0 xl:w-[368px]">
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <OracleConsole
+                  trace={trace}
+                  faults={faults}
+                  highVibOrTiltAlert={highVibOrTiltAlert}
+                  runId={runId}
+                  history={completed}
+                  expandedChannels
+                  onPhase={setPhase}
+                  onComplete={handleComplete}
+                />
+                <TestingImpactFaultPanel
+                  faults={faults}
+                  highVibOrTiltAlert={highVibOrTiltAlert}
+                  trace={trace}
+                  heat={heat}
+                  onHeatChange={setHeat}
+                  onToggleFault={toggleFault}
+                />
+              </div>
+
+              <div className="flex h-[34px] shrink-0 items-center gap-1.5 border-t border-[#1F272E] bg-[#0D1115] px-2.5">
+                <span
+                  title="100% Deterministic OpenCV/CRC Oracle — Zero LLM in Verdict Path"
+                  className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[2px] border border-[#222B33] bg-[#12181D] text-[#7D8F9C]"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRunId((r) => r + 1)}
+                  className="studio-btn inline-flex h-[24px] flex-1 items-center justify-center gap-1.5 text-[10.5px] font-medium"
+                >
+                  <Play className="h-3 w-3 text-[#38D2E8]" />
+                  <span>Re-run Trace</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={clearFaults}
+                  className="studio-btn inline-flex h-[24px] flex-1 items-center justify-center gap-1.5 text-[10.5px] font-medium"
+                >
+                  <RotateCcw className="h-3 w-3 text-[#8EA0AD]" />
+                  <span>Reset</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+        )}
       </div>
-
-      {/* RIGHT INSPECTOR DOCK */}
-      <aside className="flex w-full shrink-0 flex-col border-t border-[#1F272E] bg-[#101519] lg:h-full lg:w-[306px] lg:border-l lg:border-t-0 2xl:w-[338px]">
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <TelemetryOscilloscopeWidget
-            hil={hil}
-            onOpenCluster={() => setCenterMode((m) => (m === 'cad' ? 'cluster' : 'cad'))}
-          />
-          <SoftwareChangeExplorer
-            focus={focus}
-            vehicleProfile={vehicleProfile}
-            onSelect={handleSelect}
-          />
-          <OracleConsole
-            trace={trace}
-            faults={faults}
-            highVibOrTiltAlert={highVibOrTiltAlert}
-            runId={runId}
-            history={completed}
-            onPhase={setPhase}
-            onComplete={handleComplete}
-          />
-          <TestingImpactFaultPanel
-            faults={faults}
-            highVibOrTiltAlert={highVibOrTiltAlert}
-            trace={trace}
-            heat={heat}
-            onHeatChange={setHeat}
-            onToggleFault={toggleFault}
-          />
-          <MiniVariantDnaGraph
-            focus={focus}
-            faults={faults}
-            onOpenVarTrace={() => onNavigateTab?.('vartrace-dna')}
-          />
-        </div>
-
-        {/* Pinned Right-Dock Action Buttons Footer */}
-        <div className="flex h-[36px] shrink-0 items-center gap-1.5 border-t border-[#1F272E] bg-[#0D1115] px-2.5">
-          <span
-            title="100% Deterministic OpenCV/CRC Oracle — Zero LLM in Verdict Path"
-            className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[2px] border border-[#222B33] bg-[#12181D] text-[#7D8F9C]"
-          >
-            <Info className="h-3.5 w-3.5" />
-          </span>
-          <button
-            type="button"
-            onClick={() => setRunId((r) => r + 1)}
-            className="studio-btn inline-flex h-[24px] flex-1 items-center justify-center gap-1.5 text-[10.5px] font-medium"
-          >
-            <Play className="h-3 w-3 text-[#38D2E8]" />
-            <span>Re-run Trace</span>
-          </button>
-          <button
-            type="button"
-            onClick={clearFaults}
-            className="studio-btn inline-flex h-[24px] flex-1 items-center justify-center gap-1.5 text-[10.5px] font-medium"
-          >
-            <RotateCcw className="h-3 w-3 text-[#8EA0AD]" />
-            <span>Reset</span>
-          </button>
-        </div>
-      </aside>
-    </div>
+    </LiveHilTelemetryBoundary>
   );
 };
 
